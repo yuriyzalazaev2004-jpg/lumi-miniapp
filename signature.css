@@ -1,0 +1,80 @@
+/* One visual motif, shared by the mark, daily progress, and accent details. */
+.shell .wordmark{font-size:.92rem;letter-spacing:.24em}
+.shell .wordmark .brand-icon{
+  border-radius:12px;background:linear-gradient(148deg,#251b48,#5e42b5);
+  box-shadow:inset 0 1px 0 #f1ddff73,0 5px 16px #301c6861;color:#f8edff
+}
+.home-premium{gap:13px}
+.home-welcome{margin:0;padding:0 0 2px}
+.home-welcome h1{font-size:clamp(1.75rem,7.3vw,2.95rem);letter-spacing:-.052em;line-height:1.04;margin-top:8px;overflow-wrap:anywhere}
+.home-welcome .home-date{letter-spacing:.035em;display:flex;align-items:center;gap:7px}
+.home-date-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent-soft)}
+.home-search-input{min-height:44px;background:transparent}
+.home-premium .signature-mission{
+  border-radius:26px;padding:12px 12px 10px;overflow:hidden;color:#f8f2ff;
+  background:
+    radial-gradient(ellipse at 82% 25%,#603bd699 0%,#3622695c 35%,transparent 57%),
+    radial-gradient(ellipse at 105% 67%,#1171845e,transparent 58%),
+    linear-gradient(132deg,#1d1930,#131225 78%);
+  border:1px solid #baa7fb49;
+  box-shadow:inset 0 1px 0 #f8ebff28,0 15px 32px #09071942
+}
+.signature-mission::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(120deg,#f7edff1c,transparent 28%);
+}
+.signature-mission::after{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:.5;
+  background-image:radial-gradient(circle,#d4bdff60 1px,transparent 1.5px);
+  background-size:17px 17px;
+  mask-image:radial-gradient(ellipse at 89% 19%,black 12%,transparent 48%)
+}
+.signature-mission .mission-inner{margin:0;grid-template-columns:minmax(0,1.05fr) minmax(0,1.02fr);gap:1px;min-height:152px}
+.signature-mission .mission-copy{padding:10px 0 12px 5px}
+.signature-mission .mission-kicker{font-size:.68rem;letter-spacing:.135em;color:#e3cffd}
+.signature-mission .mission-copy h2{color:#fff8ff;font-size:clamp(1.36rem,6.1vw,2.6rem);letter-spacing:-.045em;line-height:1.04;margin:6px 0 7px;word-break:normal;overflow-wrap:normal}
+.signature-summary{line-height:1.4}
+.signature-summary strong{font-variant-numeric:tabular-nums;color:#fff4ff}
+.signature-mission .mission-action{min-height:40px;padding:6px 9px;margin-top:12px;gap:4px;background:#d9c6ff19;text-align:left;white-space:nowrap;box-shadow:inset 0 1px 0 #e7d4ff22}
+.daily-orbit{position:relative;display:grid;place-items:center;aspect-ratio:1.05;isolation:isolate;width:100%;max-width:245px;justify-self:center;margin:0}
+.daily-orbit-art{position:absolute;inset:3% 7%;background:url('./assets/lumi-orbit.webp') center / contain no-repeat;z-index:-1;filter:saturate(.88);opacity:.88}
+.orbit-tracks{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-width:1}
+.orbit-plane{stroke:#dbe4ff68;stroke-dasharray:3 5}
+.orbit-shell{stroke:#dbc6ff22;stroke-dasharray:1 5}
+.orbit-tick{stroke:#e2d4ff66}.orbit-tick.major{stroke:#f3ddffb0}
+.orbit-track{stroke:#ebe1ff40;stroke-width:2}
+.orbit-progress{stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 5px #bf8dff)}
+.orbit-pin,.orbit-node{fill:#fff0ff}.orbit-node-glow{fill:#b583ff50}
+.orbit-number{z-index:1;display:grid;place-items:center;line-height:1;text-align:center;text-shadow:0 2px 6px #180d41;padding:7px 10px;background:#150d37b8;border:1px solid #c6b5ff3d;border-radius:100px;box-shadow:0 3px 20px #00000047}
+.orbit-number strong{color:#fff9ff;font-size:clamp(1.1rem,5.3vw,1.8rem);letter-spacing:-.065em;font-variant-numeric:tabular-nums}
+.orbit-number small{font-size:.63em;margin-left:2px;color:#e2d1f6}
+.signature-mission .mission-week{padding-top:7px;border-top-color:#e4ccff2a}
+.signature-mission .mission-week .week-strip button{min-height:45px}
+.signature-mission .mission-week .week-strip button[aria-pressed=true]{background:#e8dbff;border-color:#fff8ff;box-shadow:0 0 14px #c099ff47}
+.home-premium .home-upnext{border-left:0;border-color:var(--hero-line);border-radius:17px;gap:8px;position:relative}
+.home-upnext .event-copy small{color:var(--accent);font-weight:730}
+.signature-event-time{display:flex;align-items:center;gap:4px;flex-shrink:0;color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
+.signature-section{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:.74rem;letter-spacing:.07em;margin-top:1px}
+.signature-section::after{content:'';flex:1;height:1px;background:var(--line)}
+.home-premium .home-shortcuts button{background:var(--surface);border-color:var(--line);font-size:.81rem}
+.home-insights .home-tile.cash{background:linear-gradient(139deg,var(--panel-green),var(--surface) 75%)}
+.home-insights .home-tile.habits{background:linear-gradient(139deg,var(--panel-violet),var(--surface) 75%)}
+.home-insights .home-tile strong{font-size:clamp(1rem,4.6vw,1.52rem);overflow-wrap:anywhere}
+.bottom-nav .dock-add{border-radius:17px;box-shadow:inset 0 1px 0 #ffffff66,0 4px 14px #6044d778}
+.topbar .wordmark:active .brand-icon{transform:scale(.94)}
+@media(max-width:350px){
+  .signature-mission .mission-inner{grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr)}
+  .signature-mission .mission-copy h2{font-size:1.25rem}
+  .signature-mission .mission-action{font-size:.72rem}
+  .home-premium .home-shortcuts button{font-size:.69rem}
+}
+@media(min-width:740px){
+  .home-premium{grid-template-columns:1.75fr 1fr;gap:15px}
+  .home-premium .signature-mission{padding:14px 18px 12px}
+  .signature-mission .mission-inner{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:203px}
+  .signature-mission .mission-copy{padding-inline-start:5px}
+  .daily-orbit{max-width:215px}
+  .home-insights{grid-column:2;grid-row:3}
+  .signature-mission{grid-column:1;grid-row:3}
+}
+@media(prefers-reduced-motion:no-preference){.orbit-progress{transition:stroke-dasharray .35s ease}}

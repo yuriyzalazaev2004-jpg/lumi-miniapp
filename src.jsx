@@ -10,6 +10,7 @@ import { actions as recordActions, categories } from './app/records.js';
 import { Dialog, Editor, IconButton } from './app/ui.jsx';
 import { Planner } from './app/planner.jsx';
 import Home from './app/home.jsx';
+import { OrbitMark } from './app/orbit.jsx';
 import Finance from './app/finance.jsx';
 import Kitchen from './app/kitchen.jsx';
 import { Cycle, Goals, Habits } from './app/wellbeing.jsx';
@@ -17,6 +18,7 @@ import { Activity, defaultReminder, Directory, Journal, Profile, services, syncT
 import './app.css';
 import './lumi-shell.css';
 import './reference-pass.css';
+import './signature.css';
 
 const AUTH = 'https://umdoukuwhnzdywytcmun.supabase.co/functions/v1/telegram-auth';
 const NAV = [['home', 'Главная', House], ['calendar', 'Мой день', CalendarDays], ['finance', 'Финансы', Wallet],
@@ -169,7 +171,7 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
   return <div className="shell">
     <header className="topbar">
       {services[page] ? <button className="top-back" onClick={()=>navigate('services')}><ArrowLeft size={17}/> Сервисы</button>
-        : <button className="wordmark" aria-label="LUMI, главная" onClick={() => navigate('home')}><span className="brand-icon"><Sparkles size={17}/></span><strong>LUMI</strong></button>}
+        : <button className="wordmark" aria-label="LUMI, главная" onClick={() => navigate('home')}><span className="brand-icon"><OrbitMark size={24}/></span><strong>LUMI</strong></button>}
       <div className="top-actions">
         <span className={'cloud ' + sync} role="status" aria-label={syncText(sync)} title={syncText(sync)}>
           {sync === 'local' || sync === 'error' ? <CloudOff size={16}/> : <Cloud size={16}/>}<span className="sync-led" aria-hidden="true"/></span>
