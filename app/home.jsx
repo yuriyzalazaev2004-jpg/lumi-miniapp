@@ -1,0 +1,65 @@
+import React from 'react';
+import { ArrowUpRight, CalendarDays, ChefHat, Clock3, Flame, Grid2X2, Target, UserRound, Wallet } from 'lucide-react';
+import { dayLabel, doneOn, kindOf, money, occurrence, repeats, shift, total, when } from './model.js';
+import { Rows, Section } from './ui.jsx';
+import { Schedule, Week } from './planner.jsx';
+import './home-polish.css';
+
+const agendaTypes = new Set(['task','event','birthday','sport','subscription']);
+
+export default function Home({ user, items, habits, meals, today, navigate, actions, store }) {
+  const planned = day => items.filter(row=>agendaTypes.has(kindOf(row))&&occurrence(row,day)===day);
+  const tasks=planned(today).filter(row=>kindOf(row)==='task');
+  const done=tasks.filter(row=>doneOn(row,today)).length;
+  const checked=habits.filter(habit=>habit.dates?.includes(today)).length;
+  const income=total(items.filter(row=>kindOf(row)==='income'));
+  const spending=items.filter(row=>kindOf(row)==='expense').reduce((sum,row)=>sum+Math.abs(Number(row.amount)||0),0);
+  const upcoming = kinds => items.filter(row=>kinds.includes(kindOf(row))&&(!row.done||repeats(row)))
+    .map(row=>({row,date:occurrence(row,today)}))
+    .filter(({row,date})=>date&&date<=shift(today,30)&&!doneOn(row,date))
+    .map(({row,date})=>({...row,date})).sort(when);
+  const events=upcoming(['event','birthday','sport']);
+  const featured=events[0];
+  const rhythm=tasks.length ? Math.round(done/tasks.length*100) : 0;
+  const progressTitle=!tasks.length?'Свободный день':done===tasks.length?'Всё по плану':done>0?'В своём ритме':'Начнём с первого';
+  return <div className="flow home-screen home-premium">
+    <header className="home-intro home-welcome">
+      <div><p className="home-date">{dayLabel(today,{weekday:'long',day:'numeric',month:'long'})}</p>
+      <h1>Привет, {user?.first_name || 'друг'}</h1></div>
+      <button className="avatar-chip" onClick={()=>navigate('profile')} aria-label="Открыть профиль">
+        {user?.first_name ? user.first_name.slice(0,1).toUpperCase() : <UserRound size={20}/>}
+      </button>
+    </header>
+    <section className="home-mission" aria-label="План на сегодня">
+      <div className="mission-inner"><div className="mission-copy">
+        <p className="mission-kicker"><span aria-hidden="true"/> Мой день</p>
+        <h2>{progressTitle}</h2>
+        <p>{tasks.length? <><strong>{done} из {tasks.length}</strong> задач выполнено</>:'Добавь задачу или посмотри расписание.'}</p>
+        <button className="mission-action" onClick={()=>navigate('calendar',today)}>К расписанию <ArrowUpRight size={16}/></button>
+      </div>
+      <div className="mission-art" aria-hidden="true"><div className="mission-orbit"/><span>{rhythm}%</span></div></div>
+      <div className="mission-week"><Week selected={today} active={day=>planned(day).some(r=>!doneOn(r,day))} onSelect={day=>navigate('calendar',day)}/></div>
+    </section>
+    <div className="split dashboard home-insights">
+      <button className="card home-tile cash" onClick={()=>navigate('finance')}><span className="glyph mint"><Wallet size={19}/></span><ArrowUpRight className="tile-arrow" size={16} aria-hidden="true"/>
+        <small>Баланс</small><strong>{money(income-spending)}</strong></button>
+      <button className="card home-tile habits" onClick={()=>navigate('habits')}><span className="glyph"><Flame size={19}/></span><ArrowUpRight className="tile-arrow" size={16} aria-hidden="true"/>
+        <small>Привычки сегодня</small><strong>{checked}<span> / {habits.length}</span></strong></button>
+    </div>
+    {featured && <button className="card home-upnext" onClick={()=>navigate('calendar',featured.date)}>
+      <span className="glyph"><CalendarDays size={20}/></span><span className="event-copy"><small>Ближайшее событие</small><strong>{featured.title}</strong>
+      <span><Clock3 size={13}/>{[dayLabel(featured.date),featured.time].filter(Boolean).join(' · ')}</span></span><ArrowUpRight size={17} aria-hidden="true"/>
+    </button>}
+    <div className="home-shortcuts" role="group" aria-label="Быстрые переходы">
+      {[[ChefHat,'Кухня','kitchen'],[Target,'Цели','goals'],[Grid2X2,'Сервисы','services']].map(([Icon,label,key])=>
+        <button key={key} className="secondary" onClick={()=>navigate(key)}><Icon size={16}/>{label}</button>)}
+    </div>
+    <Schedule items={items} selected={today} actions={actions} store={store}/>
+    <Section title="Меню на сегодня" action={<button className="link" onClick={()=>navigate('kitchen')}>Кухня <ArrowUpRight size={14}/></button>}><Rows rows={meals.filter(row=>row.date===today)} detail={row=>row.meal}
+      empty="На сегодня блюда не запланированы."/></Section>
+    <Section title="Ближайшие события"><Rows rows={events.slice(0,5)}
+      detail={row=>[dayLabel(row.date),row.time].filter(Boolean).join(' · ')} empty="В ближайшие 30 дней событий нет."/></Section>
+    <Section title="Предстоящие платежи" action={<button className="link" onClick={()=>navigate('subscriptions')}>Платежи <ArrowUpRight size={14}/></button>}><Rows rows={upcoming(['subscription']).slice(0,5)}
+      detail={row=>dayLabel(row.date)} amount={row=>money(row.amount)} empty="В ближайшие 30 дней платежей нет."/></Section>
+  </div>;
+}

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Cake, ChartNoAxesColumn, ChefHat, ChevronRight, Dumbbell, Flame, Grid2X2, HandCoins, Heart, Repeat2, Target, UserRound } from 'lucide-react';
+import { Award, Bell, Cake, ChartNoAxesColumn, ChefHat, CheckCheck, ChevronRight, Dumbbell, Flame, Grid2X2, HandCoins, Heart, Repeat2, Search, ShieldCheck, Target, UserRound } from 'lucide-react';
 import { adminApi } from '../lumi-admin.js';
-import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, when } from './model.js';
+import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, streak, when } from './model.js';
 import { field, required } from './records.js';
 import { Add, Heading, Ring, Rows, Section, Tabs } from './ui.jsx';
+import './services-polish.css';
 
 export const services = {
   kitchen: ['Моя кухня', ChefHat, 'Запасы, рецепты и меню'],
@@ -18,11 +19,19 @@ export const services = {
 };
 const recordKinds = { sport: 'sport', birthday: 'birthday', debts: 'debt', subscriptions: 'subscription' };
 
+const serviceGroups=[['Планы и привычки',['habits','goals','stats']],['Дом и здоровье',['kitchen','sport','cycle','birthday']],['Деньги',['subscriptions','debts']]];
 export function Directory({ navigate }) {
-  return <div className="flow"><Heading title="Сервисы" subtitle="Организуйте важное" icon={Grid2X2}/>
-    <div className="service-grid">{Object.entries(services).map(([page, [title, Icon, description]]) =>
-      <button className="card service" data-service={page} key={page} onClick={() => navigate(page)}><span className="glyph"><Icon size={20}/></span>
-        <strong>{title}</strong><small>{description}</small><ChevronRight className="service-arrow" size={16}/></button>)}</div>
+  const [query,setQuery]=useState('');
+  const q=query.trim().toLocaleLowerCase('ru');
+  const match=key=>!q||[services[key][0],services[key][2]].some(s=>s.toLocaleLowerCase('ru').includes(q));
+  return <div className="flow services-screen"><Heading title="Сервисы" subtitle="Всё важное под рукой" icon={Grid2X2}/>
+    <label className="service-search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} type="search" placeholder="Найти сервис" aria-label="Найти сервис"/></label>
+    {serviceGroups.map(([group,keys])=>{const visible=keys.filter(match);return visible.length>0&&<Section title={group} key={group}><div className="service-grid services-catalog">{visible.map(page=>{
+      const [title,Icon,description]=services[page];return <button className="card service" data-service={page} key={page} onClick={()=>navigate(page)}>
+        <span className="glyph"><Icon size={20}/></span><strong>{title}</strong><small>{description}</small><ChevronRight className="service-arrow" size={16}/>
+      </button>;
+    })}</div></Section>})}
+    {q&&!Object.keys(services).some(match)&&<p className="card empty">Не нашли такой сервис. Попробуйте другое слово.</p>}
   </div>;
 }
 export function Journal({ page, items, actions, store, today }) {
@@ -100,7 +109,7 @@ export function useReminders({ auth, tg, items, habits, settings, today, sync })
   }, [auth.status, encoded, habitSource, source, tg, today, sync]);
   return status;
 }
-export function Profile({ theme, changeTheme, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport }) {
+export function Profile({ theme, changeTheme, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate }) {
   const verified = auth.status === 'verified';
   function editReminder() {
     actions.setEditor({ title: 'Telegram-напоминания', initial: { ...reminderSettings, enabled: String(Boolean(reminderSettings.enabled)) },
@@ -112,14 +121,20 @@ export function Profile({ theme, changeTheme, auth, sync, reminderStatus, remind
         store.update(keys.reminders, current => ({ ...current, ...value, enabled: value.enabled === 'true' }));
       } });
   }
-  return <div className="flow"><Heading title="Профиль" subtitle="Настройки LUMI" icon={UserRound}/>
+  const levels=buildMilestones(items,habits,goals,today);
+  const earned=levels.filter(level=>level.on).length;
+  return <div className="flow profile-screen"><Heading title="Профиль" subtitle="Ваше пространство LUMI" icon={UserRound}/>
     <section className="card profile-cover"><span className="avatar-chip">{auth.user?.first_name?.slice(0, 1) || <UserRound size={28}/>}</span><span>
-      <strong>{auth.user?.first_name || 'Гость'}</strong><small>{verified ? 'Вход через Telegram подтверждён' : 'Данные хранятся на этом устройстве'}</small>
+      <strong>{auth.user?.first_name || 'Гость'}</strong><small><ShieldCheck size={14}/>{verified ? 'Вход через Telegram подтверждён' : 'Данные на этом устройстве'}</small>
     </span></section>
+    <Section className="card progress-profile" title="Достижения" action={<button className="link" onClick={()=>navigate('stats')}>Аналитика <ChevronRight size={15}/></button>}>
+      <div className="profile-progress-lead"><Award size={21}/><strong>{earned} из {levels.length}</strong><small>открыто</small></div>
+      <Milestones levels={levels}/>
+    </Section>
     <Section className="card" title="Оформление"><Tabs options={[[ 'dark', 'Тёмная'], ['light', 'Светлая'], ['system', 'Системная']]}
       value={theme} onChange={changeTheme} label="Тема оформления"/></Section>
     <Section title="Синхронизация" className="card"><p className="muted">{syncText(sync)}</p>{store.canImport() && <button className="secondary" onClick={onImport}>Перенести локальные записи</button>}</Section>
-    <Section title="Напоминания" className="card">
+    <Section title="Напоминания" className="card" action={<span className="glyph"><Bell size={18}/></span>}>
       <p className="muted">{verified ? `Уведомления ${reminderSettings.enabled ? 'включены' : 'выключены'}.` : 'Откройте LUMI из Telegram, чтобы настроить уведомления.'}</p>
       {verified && <div className="button-row"><button className="secondary" onClick={editReminder}>Настроить</button>
         {typeof tg?.requestWriteAccess === 'function' && <button className="secondary" onClick={() => actions.attempt(() => tg.requestWriteAccess())}>Разрешить сообщения</button>}</div>}
@@ -127,6 +142,25 @@ export function Profile({ theme, changeTheme, auth, sync, reminderStatus, remind
     </Section>
   </div>;
 }
+
+function buildMilestones(items=[],habits=[],goals=[],today) {
+  const hasTask=items.some(row=>kindOf(row)==='task'&&(row.done||row.completedDates?.length));
+  const allHabitDates=habits.flatMap(row=>Array.isArray(row.dates)?row.dates:[]);
+  const bestHabit=Math.max(0,...habits.map(row=>streak(Array.isArray(row.dates)?row.dates:[],today)));
+  return [
+    {title:'Первый шаг',detail:'Выполнить задачу',on:hasTask,Icon:CheckCheck},
+    {title:'Своя привычка',detail:'Сделать отметку',on:allHabitDates.length>0,Icon:Flame},
+    {title:'Пять дней',detail:'Удержать серию',on:bestHabit>=5,Icon:Award},
+    {title:'Цель достигнута',detail:'Завершить цель',on:goals.some(x=>Number(x.target)>0&&Number(x.amount)>=Number(x.target)),Icon:Target},
+  ];
+}
+
+function Milestones({levels}) {
+  return <ul className="milestones">{levels.map(({title,detail,on,Icon})=><li key={title} className={on?'earned':''}>
+    <span className="milestone-icon"><Icon size={21}/></span><strong>{title}</strong><small>{on?'Открыто':detail}</small>
+  </li>)}</ul>;
+}
+
 export function syncText(sync) {
   return {
     synced: 'Данные синхронизированы', syncing: 'Синхронизация…', loading: 'Подключение к облаку…',
@@ -136,27 +170,34 @@ export function syncText(sync) {
 
 export function Activity({ items, habits, goals, today }) {
   const [period, setPeriod] = useState('week');
-  const start = shift(today, period === 'week' ? -6 : -29);
-  const rows = items.filter(row => row.date >= start && row.date <= today);
-  const tasks = rows.filter(row => kindOf(row) === 'task');
-  const workouts = rows.filter(row => kindOf(row) === 'sport');
-  const taskCount = tasks.filter(row => row.done).length;
-  const days = Array.from({ length: period === 'week' ? 7 : 30 }, (_, index) => shift(start, index));
-  const activity = days.map(date => ({ date, count: rows.filter(row => row.date === date && (row.done || kindOf(row) === 'sport')).length +
-    habits.filter(row => row.dates?.includes(date)).length }));
-  const maximum = Math.max(1, ...activity.map(day => day.count));
-  const counts = [
-    ['Отметок привычек', habits.reduce((sum, habit) => sum + (habit.dates || []).filter(day => day >= start && day <= today).length, 0)],
-    ['Тренировок', workouts.length],
-    ['Целей достигнуто всего', goals.filter(goal => goal.target > 0 && Number(goal.amount) >= Number(goal.target)).length],
+  const [activeDay,setActiveDay]=useState(today);
+  const count=period==='week'?7:30;
+  const start=shift(today,-(count-1));
+  const days=Array.from({length:count},(_,i)=>shift(start,i));
+  const activity=days.map(date=>{
+    const tasks=items.filter(x=>kindOf(x)==='task'&&occurrence(x,date)===date);
+    return {date,tasks:tasks.length,done:tasks.filter(row=>doneOn(row,date)).length,
+      workouts:items.filter(row=>kindOf(row)==='sport'&&row.date===date).length,
+      habits:habits.filter(row=>row.dates?.includes(date)).length};
+  }).map(row=>({...row,value:row.done+row.workouts+row.habits}));
+  const chosen=activity.find(x=>x.date===activeDay)||activity.at(-1);
+  const sum=key=>activity.reduce((v,row)=>v+row[key],0);
+  const done=sum('done'), tasks=sum('tasks'), maximum=Math.max(1,...activity.map(row=>row.value));
+  const counts=[
+    ['Отметок привычек',sum('habits'),Flame],
+    ['Тренировок',sum('workouts'),Dumbbell],
+    ['Целей достигнуто',goals.filter(goal=>Number(goal.target)>0&&Number(goal.amount)>=Number(goal.target)).length,Target],
   ];
-  return <div className="flow"><Heading title="Аналитика" subtitle="Активность и цели" icon={ChartNoAxesColumn}/>
-    <Tabs options={[[ 'week', 'Неделя'], ['month', 'Месяц']]} value={period} onChange={setPeriod} label="Период активности"/>
-    <div className="card habit-summary"><div><small>Задачи за период</small><h2>{taskCount} из {tasks.length}</h2></div>
-      <Ring value={tasks.length ? Math.round(100 * taskCount / tasks.length) : 0}/></div>
-    <Section title="Активность по дням" className="card"><div className="habit-bars activity-bars">{activity.map(({date, count}) =>
-      <div key={date} title={dayLabel(date) + ' · ' + count}><i style={{'--bar': 100 * count / maximum + '%'}}/>
-        {period === 'week' && <small>{date.slice(-2)}</small>}</div>)}</div></Section>
-    <div className="split metrics">{counts.map(([label, value]) => <div className="card" key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>
+  return <div className="flow activity-screen"><Heading title="Аналитика" subtitle="Активность и цели" icon={ChartNoAxesColumn}/>
+    <Tabs options={[['week','Неделя'],['month','Месяц']]} value={period} onChange={setPeriod} label="Период активности"/>
+    <div className="card habit-summary activity-summary"><div><small>Задачи за период</small><h2>{done} из {tasks}</h2><p className="muted">Учитываются и повторяющиеся задачи</p></div>
+      <Ring value={tasks?Math.round(100*done/tasks):0} label="выполнено"/></div>
+    <Section title="Активность по дням" className="card"><div className={'daily-activity '+period} role="group" aria-label="Выбрать день">{activity.map(({date,value},i)=>
+      <button key={date} type="button" onClick={()=>setActiveDay(date)} aria-label={dayLabel(date)+' · '+value} aria-pressed={chosen.date===date}>
+        <span><i style={{'--day-value':100*value/maximum+'%'}}/></span>{(period==='week'||i%7===0)&&<small>{date.slice(-2)}</small>}</button>)}</div>
+      <div className="activity-inspect"><strong>{dayLabel(chosen.date)}</strong><small>{chosen.done} задач · {chosen.habits} привычек · {chosen.workouts} тренировок</small></div>
+    </Section>
+    <div className="progress-stats">{counts.map(([label,value,Icon])=><div className="card" key={label}><Icon size={17}/><strong>{value}</strong><small>{label}</small></div>)}</div>
+    <Section title="Достижения" className="card progress-profile"><Milestones levels={buildMilestones(items,habits,goals,today)}/></Section>
   </div>;
 }

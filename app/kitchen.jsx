@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { ChefHat, ChevronRight, Refrigerator } from 'lucide-react';
+import { AlertCircle, BookOpen, CalendarDays, Check, ChefHat, ChevronRight, Clock3, Package, Refrigerator, ShoppingBasket, Users } from 'lucide-react';
 import { FOOD_NUTRITION, RUSSIAN_RECIPES } from '../recipes-ru.js';
-import { dayLabel, keys, kindOf, list, titleOf, uid, when } from './model.js';
+import { dayLabel, keys, kindOf, list, shift, titleOf, uid, when } from './model.js';
 import { field, required } from './records.js';
-import { Add, Dialog, Empty, Heading, Rows, Section, Tabs } from './ui.jsx';
+import { Add, Dialog, Heading, Rows, Section, Tabs } from './ui.jsx';
+import './kitchen-polish.css';
 
 const modes = [['fridge', 'Холодильник'], ['shopping', 'Покупки'], ['recipes', 'Рецепты'], ['plan', 'Меню']];
+const icons = { fridge: Refrigerator, shopping: ShoppingBasket, recipes: BookOpen, plan: CalendarDays };
+const mealTypes = [...new Set(RUSSIAN_RECIPES.map(recipe => recipe.meal))];
+const amountLabel = (n, labels) => n + ' ' + labels[(n % 100 > 10 && n % 100 < 20) ? 2 : n % 10 === 1 ? 0 : [2,3,4].includes(n % 10) ? 1 : 2];
 const categories = {
   'Овощи и зелень': 'Картофель|Огурцы|Помидоры|Морковь|Свёкла|Лук|Чеснок|Капуста|Тыква|Брокколи|Болгарский перец|Укроп|Петрушка|Кабачки|Баклажаны|Шпинат|Сельдерей',
   'Фрукты и ягоды': 'Яблоки|Груши|Бананы|Лимон|Клубника|Черника|Апельсины|Авокадо|Виноград',
@@ -34,6 +38,10 @@ export default function Kitchen({ store, items, actions, today }) {
   const [servings, setServings] = useState(1);
   const [date, setDate] = useState(today);
   const [notice, setNotice] = useState('');
+  const [onlyReady, setOnlyReady] = useState(false);
+  const [onlyExpiring, setOnlyExpiring] = useState(false);
+  const [allProducts, setAllProducts] = useState(false);
+  const choose = value => { setMode(value); setQuery(''); setOnlyExpiring(false); setAllProducts(false); };
   const savedCatalog = store.read(keys.catalog);
   const catalog = savedCatalog && typeof savedCatalog === 'object' && !Array.isArray(savedCatalog) ? savedCatalog : {};
   const fridge = [
@@ -42,21 +50,34 @@ export default function Kitchen({ store, items, actions, today }) {
       .map(row => ({ ...row, expiry: row.expiry ?? row.due, category: row.category || categoryOf(titleOf(row)) })),
   ];
   const shopping = list(store.read(keys.shopping));
+  const pending = shopping.filter(row => !row.done);
+  const purchased = shopping.filter(row => row.done);
   const plans = list(store.read(keys.meals)).sort(when);
   const match = name => normalize(name).includes(normalize(query));
   const available = fridge.filter(row => (!row.expiry || row.expiry >= today) && (row.quantity == null || row.quantity === '' || Number(row.quantity) > 0));
-  function missingParts(recipe, count = recipe.servings) {
-    return recipe.parts.filter(part => {
-      const food = available.filter(row => normalize(titleOf(row)) === normalize(part.name));
-      if (!food.length) return true;
-      if (food.some(row => row.quantity == null || row.quantity === '' || !['г', 'кг'].includes(row.unit))) return false;
-      return food.reduce((sum, row) => sum + Number(row.quantity) * (row.unit === 'кг' ? 1000 : 1), 0) < part.g * count / recipe.servings;
-    });
+  function missingGrams(recipe, count, part) {
+    const food = available.filter(row => normalize(titleOf(row)) === normalize(part.name));
+    // Legacy stock may be marked available without a weighed quantity.
+    if (food.some(row => row.quantity == null || row.quantity === '' || !['г', 'кг'].includes(row.unit))) return 0;
+    const stocked = food.reduce((sum, row) => sum + (Number(row.quantity) || 0) * (row.unit === 'кг' ? 1000 : 1), 0);
+    return Math.max(0, part.g * count / recipe.servings - stocked);
   }
+  function missingParts(recipe, count = recipe.servings) {
+    return recipe.parts.filter(part => missingGrams(recipe, count, part) > 0);
+  }
+  const expiring = fridge.filter(row => row.expiry && row.expiry <= shift(today, 3));
+  const expiryLabel = row => !row.expiry ? '' : row.expiry < today ? 'Просрочен' : row.expiry === today ? 'Годен до сегодня' : '';
   const ranked = RUSSIAN_RECIPES.filter(recipe => match(recipe.name) && (!meal || recipe.meal === meal))
     .map(recipe => ({ recipe, missing: missingParts(recipe).length }))
+    .filter(row => !onlyReady || row.missing === 0)
     .sort((a, b) => a.missing - b.missing || a.recipe.minutes - b.recipe.minutes);
-  const shownStock = fridge.filter(row => match(titleOf(row)) && (!category || row.category === category));
+  const shownStock = (onlyExpiring ? expiring : fridge).filter(row => match(titleOf(row)) && (!category || row.category === category))
+    .sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || titleOf(a).localeCompare(titleOf(b), 'ru'));
+  const listedProducts = [...new Set([...products, ...Object.keys(catalog)])]
+    .filter(name => match(name) && (!category || (catalog[name]?.category || categoryOf(name)) === category));
+  const upcoming = plans.filter(row => row.date >= today);
+  const earlier = plans.filter(row => !row.date || row.date < today);
+  const missing = opened ? missingParts(opened, servings) : [];
 
   function stock(name, row) {
     actions.setEditor({ title: row ? 'Изменить продукт' : 'Добавить в холодильник',
@@ -85,82 +106,131 @@ export default function Kitchen({ store, items, actions, today }) {
 
   function addMissing() {
     try {
+      let added = 0;
       store.update(keys.shopping, current => {
         const rows = list(current);
-        const items = missingParts(opened, servings).filter(part => !rows.some(row => !row.done && normalize(titleOf(row)) === normalize(part.name)));
-        return [...rows, ...items.map(part => ({ id: uid(), title: part.name, name: part.name, done: false }))];
+        const parts = missing.filter(part => !rows.some(row => !row.done && normalize(titleOf(row)) === normalize(part.name)));
+        added = parts.length;
+        return [...rows, ...parts.map(part => ({ id: uid(), title: part.name, name: part.name, done: false,
+          quantity: Math.ceil(missingGrams(opened, servings, part)), unit: 'г' }))];
       });
-      setNotice('Список покупок обновлён');
+      setNotice(added ? 'Добавлено в покупки: ' + added : 'Эти продукты уже в списке покупок');
     } catch { setNotice('Не удалось обновить список покупок'); }
   }
 
-  return <div className="flow">
-    <Heading title="Моя кухня" subtitle="Запасы и меню" icon={ChefHat}/>
-    <div className="kitchen-cover"><div><small>В холодильнике</small><strong>{fridge.length}</strong></div>
-      <div><small>В покупках</small><strong>{shopping.filter(row => !row.done).length}</strong></div>
-      <div><small>Рецептов</small><strong>{RUSSIAN_RECIPES.length}</strong></div></div>
-    <Tabs options={modes} value={mode} onChange={value => { setMode(value); setQuery(''); }} label="Раздел кухни"/>
+  const planDetail = row => [row.date === today ? 'Сегодня' : dayLabel(row.date), row.meal,
+    row.servings && 'Порций: ' + row.servings].filter(Boolean).join(' · ');
+  function empty(Icon, title, copy) {
+    return <div className="card k-empty"><span className="glyph"><Icon size={20}/></span><strong>{title}</strong>
+      <p>{copy}</p></div>;
+  }
+  function shoppingRows(rows) {
+    return <Rows rows={rows} edit={shoppingEditor} toggle={row => actions.toggle(keys.shopping, row)}
+      remove={row => actions.remove(keys.shopping, row)} detail={foodDetail}/>;
+  }
+  function menuRows(rows) {
+    return <Rows rows={rows} edit={mealEditor} remove={row => actions.remove(keys.meals, row)} detail={planDetail}/>;
+  }
+
+  return <div className="flow kitchen">
+    <div className="k-hero"><Heading title="Моя кухня" subtitle="Дом и быт" icon={ChefHat}/>
+      <p>Что есть дома, что купить и что приготовить.</p>
+      <div className="k-stats">{[['fridge', fridge.length, 'В запасах'], ['shopping', pending.length, 'Докупить'],
+        ['recipes', RUSSIAN_RECIPES.length, 'Рецептов'], ['plan', upcoming.length, 'В меню']].map(([key, count, label]) => {
+        const Icon = icons[key];
+        return <button key={key} type="button" aria-pressed={mode === key} onClick={() => choose(key)}>
+          <span><Icon size={16}/><strong>{count}</strong></span><small>{label}</small>
+        </button>;
+      })}</div>
+    </div>
+    <Tabs options={modes} value={mode} onChange={choose} label="Раздел кухни"/>
     {mode === 'fridge' && <>
-      <Section title="Запасы" action={<Add onClick={() => stock('')}/>}>
-        <div className="filters"><label>Поиск продуктов<input type="search" value={query} onChange={event => setQuery(event.target.value)}/></label>
-          <label>Категория<select value={category} onChange={event => setCategory(event.target.value)}><option value="">Все</option>
+      {(expiring.length > 0 || onlyExpiring) && <button className="k-expiry" type="button" aria-pressed={onlyExpiring} onClick={() => {
+        setOnlyExpiring(!onlyExpiring); setQuery(''); setCategory('');
+      }}><AlertCircle size={20}/><span><strong>{expiring.length ? amountLabel(expiring.length, ['продукт требует', 'продукта требуют', 'продуктов требуют']) + ' внимания' : 'Сроки в порядке'}</strong>
+        <small>{onlyExpiring ? 'Показать все запасы' : 'Просрочены или годны ещё не больше трёх дней'}</small></span><ChevronRight size={17}/></button>}
+      <Section title={onlyExpiring ? 'Проверить срок' : 'Запасы'} action={<Add onClick={() => stock('')}/>}>
+        <div className="filters k-filters"><label>Поиск продуктов<input type="search" placeholder="Например, молоко" value={query} onChange={event => setQuery(event.target.value)}/></label>
+          <label>Категория<select value={category} onChange={event => setCategory(event.target.value)}><option value="">Все категории</option>
             {categoryOptions.map(([value]) => <option key={value}>{value}</option>)}</select></label></div>
-        <Rows rows={shownStock} edit={row => stock(titleOf(row), row)} remove={removeStock} detail={foodDetail} empty="В холодильнике нет подходящих продуктов."/>
+        {shownStock.length ? <Rows rows={shownStock} edit={row => stock(titleOf(row), row)} remove={removeStock}
+          detail={row => [foodDetail(row), expiryLabel(row)].filter(Boolean).join(' · ')}
+          leading={row => <span className={'glyph k-stock-icon' + (expiryLabel(row) ? ' k-stock-late' : '')}>{expiryLabel(row) ? <AlertCircle size={15}/> : <Package size={15}/>}</span>}/>
+          : empty(Refrigerator, fridge.length ? 'Ничего не найдено' : 'Холодильник пока пуст', fridge.length
+            ? 'Попробуйте другой запрос или категорию.' : 'Добавьте продукты, чтобы следить за сроками и видеть подходящие рецепты.')}
       </Section>
-      <Section title="Каталог продуктов" className="card">
-        <div className="product-grid">{[...new Set([...products, ...Object.keys(catalog)])]
-          .filter(name => match(name) && (!category || (catalog[name]?.category || categoryOf(name)) === category))
-          .map(name => <button key={name} onClick={() => stock(name, fridge.find(row => normalize(titleOf(row)) === normalize(name)))}><Refrigerator size={15}/>{name}</button>)}</div>
+      <Section title="Каталог продуктов" className="card k-catalog">
+        <p>Нажмите на продукт, чтобы добавить его в запасы или изменить количество.</p>
+        <div className="k-products">{(allProducts || query || category ? listedProducts : listedProducts.slice(0, 12)).map(name => {
+          const row = fridge.find(row => normalize(titleOf(row)) === normalize(name));
+          return <button key={name} data-in-stock={Boolean(row)} type="button" onClick={() => stock(name, row)}>
+            {row ? <Check size={15}/> : <Package size={15}/>}<span>{name}</span></button>;
+        })}</div>
+        {!listedProducts.length && <p>В каталоге такого продукта нет. Его можно добавить вручную.</p>}
+        {!query && !category && listedProducts.length > 12 && <button type="button" className="secondary k-more"
+          onClick={() => setAllProducts(!allProducts)}>{allProducts ? 'Свернуть каталог' : 'Показать все продукты'}</button>}
       </Section>
-      <datalist id="product-catalog">{products.map(name => <option key={name} value={name}/>)}</datalist>
     </>}
-    {mode === 'shopping' && <Section title="Список покупок" action={<Add onClick={() => shoppingEditor()}/>}>
-      <Rows rows={shopping} edit={shoppingEditor} toggle={row => actions.toggle(keys.shopping, row)}
-        remove={row => actions.remove(keys.shopping, row)} detail={foodDetail} empty="Список покупок пуст."/>
-    </Section>}
+    <datalist id="product-catalog">{[...new Set([...products, ...Object.keys(catalog)])].map(name => <option key={name} value={name}/>)}</datalist>
+    {mode === 'shopping' && <>
+      <Section title="Нужно купить" action={<Add onClick={() => shoppingEditor()}/>}>
+        {pending.length ? shoppingRows(pending) : empty(ShoppingBasket, purchased.length ? 'Всё куплено' : 'Список пока пуст',
+          'Добавьте продукт вручную или перенесите недостающее из рецепта.')}
+      </Section>
+      {purchased.length > 0 && <Section className="k-purchased" title={'Уже куплено · ' + purchased.length}>{shoppingRows(purchased)}</Section>}
+    </>}
     {mode === 'recipes' && <>
-      <div className="filters"><label>Поиск рецептов<input type="search" value={query} onChange={event => setQuery(event.target.value)}/></label>
-        <label>Приём пищи<select value={meal} onChange={event => setMeal(event.target.value)}><option value="">Все</option>
-          {[...new Set(RUSSIAN_RECIPES.map(row => row.meal))].map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <Section title="Что приготовить" className="card">
-        {!ranked.length && <Empty>Рецепты по этому фильтру не найдены.</Empty>}
-        <div className="recipe-list">{ranked.map(({ recipe, missing }) => <button key={recipe.name} onClick={() => {
-          setServings(recipe.servings); setOpened(recipe); setNotice('');
-        }}><span className="glyph"><ChefHat size={19}/></span><span><strong>{recipe.name}</strong>
-          <small>{recipe.meal} · {recipe.minutes} мин · {missing ? 'Не хватает: ' + missing : 'Всё есть'}</small></span><ChevronRight size={18}/></button>)}</div>
+      <div className="filters k-filters"><label>Поиск рецептов<input type="search" placeholder="Название блюда" value={query} onChange={event => setQuery(event.target.value)}/></label>
+        <label>Приём пищи<select value={meal} onChange={event => setMeal(event.target.value)}><option value="">Любой</option>
+          {mealTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
+      <Section title="Что приготовить" className="k-recipes" action={<button className="secondary k-ready-filter" type="button"
+        aria-pressed={onlyReady} onClick={() => setOnlyReady(!onlyReady)}><Check size={15}/>Всё есть</button>}>
+        {!ranked.length ? empty(BookOpen, 'Нет подходящих рецептов', onlyReady
+          ? 'Отключите фильтр «Всё есть», чтобы увидеть блюда с недостающими ингредиентами.' : 'Попробуйте другой запрос или приём пищи.')
+          : <div className="k-recipe-list">{ranked.map(({ recipe, missing }) => <button key={recipe.name} type="button" onClick={() => {
+            setServings(recipe.servings); setOpened(recipe); setNotice(''); setDate(today);
+          }}><span className="glyph"><ChefHat size={20}/></span><span className="k-recipe-copy"><strong>{recipe.name}</strong>
+            <small>{recipe.meal} · {recipe.minutes} мин</small></span><span className={'k-chip' + (missing ? '' : ' is-ready')}>
+            {missing ? 'Докупить: ' + missing : 'Всё есть'}</span><ChevronRight size={16} className="k-arrow"/></button>)}</div>}
       </Section>
     </>}
-    {mode === 'plan' && <Section title="План питания" action={<Add onClick={() => setMode('recipes')}>Выбрать рецепт</Add>}>
-      <Rows rows={plans} edit={row => mealEditor(row)} remove={row => actions.remove(keys.meals, row)}
-        detail={row => [dayLabel(row.date), row.meal, row.servings && 'Порций: ' + row.servings].filter(Boolean).join(' · ')}
-        empty="Выберите рецепт и добавьте его в меню."/>
-    </Section>}
+    {mode === 'plan' && <>
+      <Section title="Ближайшее меню" action={<Add onClick={() => choose('recipes')}>Выбрать рецепт</Add>}>
+        {upcoming.length ? menuRows(upcoming) : empty(CalendarDays, 'Меню пока не составлено', 'Откройте рецепт, выберите день и укажите число порций.')}
+      </Section>
+      {earlier.length > 0 && <Section title="Прошедшие дни">{menuRows([...earlier].reverse())}</Section>}
+    </>}
     {opened && <Dialog title={opened.name} close={() => setOpened(null)}>
-      <p className="muted">{opened.meal} · {opened.minutes} мин</p>
-      <label>Порций<input type="number" min="1" max="30" value={servings} onChange={event => setServings(Math.max(1, Math.min(30, Number(event.target.value) || 1)))}/></label>
-      <h3>Ингредиенты</h3>
-      <ul className="ingredients">{opened.parts.map(part => <li key={part.name}>{part.name} · {Math.round(part.g * servings / opened.servings)} г
-        {missingParts(opened, servings).includes(part) && <small>Нужно докупить</small>}</li>)}</ul>
-      <h3>Приготовление</h3><ol className="steps">{opened.steps.map(step => <li key={step}>{step}</li>)}</ol>
-      {missingParts(opened, servings).length > 0 && <button className="secondary" onClick={addMissing}>Добавить недостающее в покупки</button>}
-      <form className="form" onSubmit={event => {
-        event.preventDefault();
-        try { actions.upsert(keys.meals, { name: opened.name, date, meal: opened.meal, servings }); setOpened(null); setMode('plan'); }
-        catch { setNotice('Не удалось сохранить план'); }
-      }}><label>Дата в меню<input required type="date" value={date} onChange={event => setDate(event.target.value)}/></label>
-        <button className="primary" type="submit">Запланировать</button></form>
-      {notice && <p role="status">{notice}</p>}
+      <div className="k-recipe-sheet">
+        <div className="k-sheet-meta"><span><Clock3 size={15}/> {opened.minutes} мин</span><span><ChefHat size={15}/> {opened.meal}</span></div>
+        <label className="k-servings"><span><Users size={17}/> Порций</span>
+          <input type="number" min="1" max="30" value={servings} onChange={event => setServings(Math.max(1, Math.min(30, Math.floor(Number(event.target.value)) || 1)))}/></label>
+        <section><h3>Ингредиенты</h3>
+          <ul className="k-ingredients">{opened.parts.map(part => <li key={part.name}>
+            <span>{part.name}{missing.includes(part) && <small>Докупить {Math.ceil(missingGrams(opened, servings, part))} г</small>}</span>
+            <strong>{Math.round(part.g * servings / opened.servings)} г</strong></li>)}</ul>
+          {missing.length > 0 && <button className="secondary k-send-shopping" type="button" onClick={addMissing}><ShoppingBasket size={17}/> В покупки · {missing.length}</button>}
+          {notice && <p className="k-notice" role="status">{notice}</p>}
+        </section>
+        <section><h3>Приготовление</h3><ol className="k-steps">{opened.steps.map((step, index) => <li key={index}>{step}</li>)}</ol></section>
+        <form className="form k-plan-form" onSubmit={event => {
+          event.preventDefault();
+          try { actions.upsert(keys.meals, { name: opened.name, date, meal: opened.meal, servings }); setOpened(null); choose('plan'); }
+          catch { setNotice('Не удалось сохранить план'); }
+        }}><label>Дата в меню<input required type="date" value={date} onChange={event => setDate(event.target.value)}/></label>
+          <button className="primary" type="submit"><CalendarDays size={17}/>Запланировать</button></form>
+      </div>
     </Dialog>}
   </div>;
 
   function shoppingEditor(row) {
     actions.edit(keys.shopping, { title: row ? 'Изменить покупку' : 'Добавить покупку', original: row,
       initial: { done: false, ...row, title: row ? titleOf(row) : '' },
-      fields: [required('title', 'Продукт'), quantity, unit] });
+      fields: [required('title', 'Продукт', null, { list: 'product-catalog' }), quantity, unit] });
   }
   function mealEditor(row) {
     actions.edit(keys.meals, { title: 'Изменить план питания', original: row, initial: row,
       fields: [required('date', 'Дата', 'date'), required('servings', 'Порций', 'number', { min: 1, max: 30 }),
-        required('meal', 'Приём пищи', null, { options: [...new Set(RUSSIAN_RECIPES.map(recipe => recipe.meal))].map(value => [value, value]) })] });
+        required('meal', 'Приём пищи', null, { options: mealTypes.map(value => [value, value]) })] });
   }
 }

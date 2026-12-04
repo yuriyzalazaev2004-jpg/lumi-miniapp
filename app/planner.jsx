@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Clock3, Flame, Pencil, Target, Trash2, UserRound, Wallet } from 'lucide-react';
-import { asDate, dayKey, dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, total, when } from './model.js';
-import { Add, Heading, IconButton, Ring, Rows, Section, Tabs } from './ui.jsx';
+import { ArrowUpRight, Cake, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Dumbbell, ListTodo, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { asDate, dayKey, dayLabel, doneOn, keys, kindOf, list, occurrence, repeats, shift, when } from './model.js';
+import { Add, Heading, IconButton, Tabs } from './ui.jsx';
+import './planner-polish.css';
 
-export function Month({ selected, onSelect, marks = {} }) {
+export function Month({ selected, onSelect, marks = {}, followNavigation = false }) {
   const [month, setMonth] = useState(() => selected.slice(0, 7) + '-01');
   useEffect(() => setMonth(selected.slice(0, 7) + '-01'), [selected]);
   const first = asDate(month);
@@ -12,7 +13,9 @@ export function Month({ selected, onSelect, marks = {} }) {
   const dayMark = day => typeof marks === 'function' ? marks(day) : marks[day];
   const days = Math.ceil((offset + monthDays) / 7) * 7;
   function change(delta) {
-    setMonth(dayKey(new Date(first.getFullYear(), first.getMonth() + delta, 1, 12)));
+    const nextMonth = dayKey(new Date(first.getFullYear(), first.getMonth() + delta, 1, 12));
+    setMonth(nextMonth);
+    if (followNavigation) onSelect(nextMonth);
   }
   return <div className="card month">
     <div className="section-head"><IconButton icon={ChevronLeft} label="Предыдущий месяц" onClick={() => change(-1)}/>
@@ -35,7 +38,7 @@ export function Week({ selected, onSelect, active }) {
     {Array.from({ length: 7 }, (_, index) => {
       const day = shift(start, index);
       return <button key={day} aria-label={dayLabel(day, { weekday: 'long', day: 'numeric', month: 'long' })}
-        aria-pressed={day === selected} onClick={() => onSelect(day)}>
+        aria-pressed={day === selected} aria-current={day === dayKey() ? 'date' : undefined} onClick={() => onSelect(day)}>
         <small>{dayLabel(day, { weekday: 'short' })}</small><strong>{Number(day.slice(-2))}</strong>
         <i className={active?.(day) ? 'marked' : ''}/>
       </button>;
@@ -44,15 +47,21 @@ export function Week({ selected, onSelect, active }) {
 }
 
 const plannerKinds = new Set(['task', 'event', 'birthday', 'sport', 'subscription']);
+const kinds = {
+  task: [ListTodo, 'Задача'], event: [CalendarDays, 'Событие'],
+  birthday: [Cake, 'День рождения'], sport: [Dumbbell, 'Тренировка'], subscription: [Wallet, 'Платёж'],
+};
 function onDay(items, day) {
   return items.filter(row => plannerKinds.has(kindOf(row)) && occurrence(row, day) === day).sort(when);
 }
-function itemDetail(row) {
-  return [row.time || 'Без времени', row.notes].filter(Boolean).join(' · ');
+function rowDetail(row) {
+  if (row.notes) return row.notes;
+  return kindOf(row) === 'sport' && (row.minutes || row.duration) ? (row.minutes || row.duration) + ' мин' : '';
 }
-function Schedule({ items, actions, selected, store }) {
+export function Schedule({ items, actions, selected, store, showAdd = true }) {
   const rows = onDay(items, selected);
-  const tasks = rows.filter(row => kindOf(row) === 'task').map(row => ({ ...row, done: doneOn(row, selected) }));
+  const tasks = rows.filter(row => kindOf(row) === 'task');
+  const complete = tasks.filter(row => doneOn(row, selected)).length;
   function toggle(row) {
     if (!repeats(row)) { actions.toggle(keys.items, row); return; }
     actions.attempt(() => store.update(keys.items, value => list(value).map(item => {
@@ -63,87 +72,116 @@ function Schedule({ items, actions, selected, store }) {
         completedDates: checked ? dates.filter(day => day !== selected) : [...dates, selected] };
     })));
   }
-  const events = rows.filter(row => kindOf(row) !== 'task');
-  return <>
-    <Section title="Задачи" action={<Add onClick={() => actions.item('task', null, selected)}>Задача</Add>}>
-      <Rows rows={tasks} {...actions.itemRows} toggle={toggle} detail={itemDetail} empty="На этот день задач нет."/>
-    </Section>
-    <Section title="Расписание" action={<Add onClick={() => actions.item('event', null, selected)}>Событие</Add>}>
-      {events.length ? <ol className="timeline">{events.map(row => <li key={row.id}>
-        <time>{row.time || '—'}</time><article className="slot">
-          <div><strong>{row.title}</strong><small>{row.notes || ({ event: 'Событие', sport: 'Тренировка', birthday: 'День рождения', subscription: 'Платёж' })[kindOf(row)]}</small></div>
-          <IconButton icon={Pencil} label={'Изменить: ' + row.title} onClick={() => actions.itemRows.edit(row)}/>
-          <IconButton icon={Trash2} label={'Удалить: ' + row.title} onClick={() => actions.itemRows.remove(row)}/>
-        </article>
-      </li>)}</ol> : <Rows rows={[]} empty="Свободный день. Добавьте событие или временной слот."/>}
-    </Section>
-  </>;
+  const slots = new Map();
+  for (const row of rows) {
+    const time = row.time || '';
+    if (!slots.has(time)) slots.set(time, []);
+    slots.get(time).push(row);
+  }
+  const schedule = [...slots].sort(([first], [second]) => first ? second ? first.localeCompare(second) : 1 : -1);
+  return <section className="lumi-schedule">
+    <div className="section-head planner-section-head">
+      <div><h2>Расписание</h2>{tasks.length > 0 && <small>{complete} из {tasks.length} задач выполнено</small>}</div>
+      {showAdd && <div className="planner-quick-add">
+        <Add onClick={() => actions.item('task', null, selected)}>Задача</Add>
+        <button className="secondary" onClick={() => actions.item('event', null, selected)}><Plus size={17}/> Событие</button>
+      </div>}
+    </div>
+    {schedule.length ? <ol className="timeline planner-timeline">{schedule.map(([time, entries]) => <li key={time || 'any'}>
+      {time ? <time dateTime={time}>{time}</time> : <span className="planner-anytime">Весь день</span>}
+      <div className="planner-entries">{entries.map(row => {
+        const kind = kindOf(row);
+        const [Icon, kindName] = kinds[kind];
+        const done = kind === 'task' && doneOn(row, selected);
+        return <article className={'slot planner-slot' + (done ? ' planner-slot-done' : '')} data-kind={kind} key={row.id}>
+          {kind === 'task'
+            ? <IconButton icon={done ? Check : Circle} label={(done ? 'Снять отметку: ' : 'Отметить выполнение: ') + row.title}
+                className="icon-button planner-check" aria-pressed={done} onClick={() => toggle(row)}/>
+            : <span className="planner-kind-icon" aria-hidden="true"><Icon size={16}/></span>}
+          <div className="planner-slot-copy">
+            <small>{kindName}</small><strong>{row.title}</strong>{rowDetail(row) && <p>{rowDetail(row)}</p>}
+          </div>
+          <div className="planner-slot-actions">
+            <IconButton icon={Pencil} label={'Изменить: ' + row.title} onClick={() => actions.itemRows.edit(row)}/>
+            <IconButton icon={Trash2} label={'Удалить: ' + row.title} onClick={() => actions.itemRows.remove(row)}/>
+          </div>
+        </article>;
+      })}</div>
+    </li>)}</ol> : <div className="card planner-empty">
+      <span className="planner-empty-icon"><CalendarDays size={22}/></span>
+      <div><strong>Свободный день</strong><small>Добавьте событие или задачу, чтобы начать планировать.</small></div>
+      <button className="link" onClick={() => actions.item('event', null, selected)}>Добавить событие <Plus size={16}/></button>
+    </div>}
+  </section>;
 }
-
+function WeekOverview({ selected, setSelected, items }) {
+  const start = shift(selected, -((asDate(selected).getDay() + 6) % 7));
+  return <div className="card planner-week-overview" aria-label="Записи недели">
+    {Array.from({ length: 7 }, (_, index) => {
+      const day = shift(start, index);
+      const rows = onDay(items, day);
+      return <button key={day} onClick={() => setSelected(day)} aria-pressed={selected === day}>
+        <span className="planner-week-date"><small>{dayLabel(day, { weekday: 'short' })}</small><strong>{Number(day.slice(-2))}</strong></span>
+        <span className="planner-week-items">{rows.length ? rows.slice(0, 2).map(row => <span key={row.id}>{row.time && <time dateTime={row.time}>{row.time}</time>}{row.title}</span>)
+          : <small>Свободно</small>}
+          {rows.length > 2 && <small>Ещё {rows.length - 2}</small>}</span>
+        <ChevronRight size={16}/>
+      </button>;
+    })}
+  </div>;
+}
+function UpcomingTasks({ items, today, setSelected }) {
+  const upcoming = items.filter(row => kindOf(row) === 'task').flatMap(row => {
+    for (let cursor = shift(today, 1), limit = shift(today, 30); cursor <= limit;) {
+      const date = occurrence(row, cursor);
+      if (!date || date > limit) return [];
+      if (!doneOn(row, date)) return [{ ...row, date }];
+      cursor = shift(date, 1);
+    }
+    return [];
+  }).sort(when).slice(0, 8);
+  if (!upcoming.length) return null;
+  return <section className="planner-upcoming">
+    <div className="section-head"><h2>Предстоящие задачи</h2></div>
+    <ul className="planner-upcoming-grid">{upcoming.map(row => <li key={row.id}>
+      <button className="card" onClick={() => setSelected(row.date)}>
+        <span className="planner-upcoming-date"><ListTodo size={16}/>{dayLabel(row.date)}{row.time ? ' · ' + row.time : ''}</span>
+        <strong>{row.title}</strong><ArrowUpRight size={15} className="planner-upcoming-arrow"/>
+      </button>
+    </li>)}</ul>
+  </section>;
+}
 export function Planner({ items, actions, today, selected, setSelected, store }) {
   const [view, setView] = useState('day');
   const marks = day => onDay(items, day).length ? 'Есть записи' : '';
-  return <div className="flow"><Heading title="Мой день" subtitle="Задачи и расписание" icon={CalendarDays}/>
-    <Tabs options={[[ 'day', 'День'], ['week', 'Неделя'], ['month', 'Календарь']]} value={view} onChange={setView} label="Вид расписания"/>
-    {view === 'month' && <Month selected={selected} onSelect={setSelected} marks={marks}/>}
-    <div className="card day-switch"><IconButton icon={ChevronLeft} label="Предыдущий день" onClick={() => setSelected(shift(selected, -1))}/>
-      <button className="link" onClick={() => setSelected(today)} title="Вернуться к сегодняшнему дню">
-        {selected === today ? 'Сегодня · ' : ''}{dayLabel(selected, { weekday: 'short', day: 'numeric', month: 'long' })}</button>
-      <IconButton icon={ChevronRight} label="Следующий день" onClick={() => setSelected(shift(selected, 1))}/></div>
-    {view !== 'month' && <Week selected={selected} onSelect={setSelected} active={marks}/>}
-    {view === 'week' && <div className="week-overview">{Array.from({ length: 7 }, (_, index) => {
-      const day = shift(selected, index - (asDate(selected).getDay() + 6) % 7);
-      return <button key={day} onClick={() => setSelected(day)} aria-pressed={selected === day}>
-        <span>{dayLabel(day, { weekday: 'short', day: 'numeric' })}</span><strong>{onDay(items, day).length}</strong></button>;
-    })}</div>}
-    <Schedule items={items} selected={selected} actions={actions} store={store}/>
-  </div>;
-}
-
-export function Home({ user, items, habits, meals, today, navigate, actions, store }) {
-  const tasks = onDay(items, today).filter(row => kindOf(row) === 'task');
-  const done = tasks.filter(row => doneOn(row, today)).length;
-  const checked = habits.filter(habit => habit.dates?.includes(today)).length;
-  const incomes = items.filter(row => kindOf(row) === 'income');
-  const expenses = items.filter(row => kindOf(row) === 'expense');
-  const next = kind => items.filter(row => kindOf(row) === kind && (!row.done || repeats(row)))
-    .map(row => ({ ...row, date: occurrence(row, today) }))
-    .filter(row => row.date && row.date <= shift(today, 30) && !row.completedDates?.includes(row.date)).sort(when);
-  const upcoming = [...next('event'), ...next('birthday'), ...next('sport')].sort(when);
-  const featured = upcoming[0];
-  return <div className="flow home-screen">
-    <header className="home-intro">
-      <button className="avatar-chip" onClick={() => navigate('profile')} aria-label="Открыть профиль">
-        {user?.first_name ? user.first_name.slice(0, 1) : <UserRound size={19}/>}
-      </button>
-      <div><small>{dayLabel(today, { weekday: 'long', day: 'numeric', month: 'long' })}</small>
-        <h1>Привет, {user?.first_name || 'друг'}</h1></div>
-    </header>
-    <section className="agenda-panel">
-      <Week selected={today} active={day => onDay(items, day).length} onSelect={day => navigate('calendar', day)}/>
-      <div className="agenda-focus">
-        <div><small>Ближайшее событие</small><h2>{featured?.title || 'Свободное расписание'}</h2>
-          {featured && <p><Clock3 size={14}/>{[dayLabel(featured.date), featured.time].filter(Boolean).join(' · ')}</p>}
-          <button className="hero-link" onClick={() => navigate('calendar', featured?.date || today)}>Открыть расписание <ArrowUpRight size={16}/></button>
-        </div>
-        <Ring value={tasks.length ? Math.round(done / tasks.length * 100) : 0} label="задачи"/>
+  const period = view === 'week' ? 7 : 1;
+  const periodName = view === 'week' ? ['Предыдущая неделя', 'Следующая неделя'] : ['Предыдущий день', 'Следующий день'];
+  const dateTitle = dayLabel(selected, { day: 'numeric', month: 'long' });
+  return <div className="flow planner-screen">
+    <div className="planner-head">
+      <Heading title="Мой день" subtitle="Задачи и расписание" icon={CalendarDays}/>
+      <div className="planner-quick-add">
+        <Add onClick={() => actions.item('task', null, selected)}>Задача</Add>
+        <button className="secondary" onClick={() => actions.item('event', null, selected)}><Plus size={17}/> Событие</button>
       </div>
-      <p className="agenda-caption">{done} из {tasks.length} задач выполнено</p>
-    </section>
-    <div className="split dashboard">
-      <button className="card" onClick={() => navigate('finance')}><span className="glyph mint"><Wallet size={19}/></span>
-        <small>Баланс</small><strong>{money(total(incomes) - expenses.reduce((sum, row) => sum + Math.abs(Number(row.amount) || 0), 0))}</strong></button>
-      <button className="card" onClick={() => navigate('habits')}><span className="glyph pink"><Flame size={19}/></span>
-        <small>Привычки сегодня</small><strong>{checked} / {habits.length}</strong></button>
     </div>
-    <div className="quick-grid shortcuts"><button onClick={() => navigate('kitchen')}><ChefHat size={16}/>Кухня</button>
-      <button onClick={() => navigate('goals')}><Target size={16}/>Цели</button><button onClick={() => navigate('services')}>Все сервисы <ArrowUpRight size={15}/></button></div>
-    <Schedule items={items} selected={today} actions={actions} store={store}/>
-    <Section title="Меню на сегодня"><Rows rows={meals.filter(row => row.date === today)} detail={row => row.meal}
-      empty="На сегодня блюда не запланированы."/></Section>
-    <Section title="Ближайшие события"><Rows rows={upcoming.slice(0, 5)}
-      detail={row => [dayLabel(row.date), row.time].filter(Boolean).join(' · ')} empty="В ближайшие 30 дней событий нет."/></Section>
-    <Section title="Предстоящие платежи"><Rows rows={next('subscription').slice(0, 5)} detail={row => dayLabel(row.date)} amount={row => money(row.amount)}
-      empty="В ближайшие 30 дней платежей нет."/></Section>
+    <Tabs options={[[ 'day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']]} value={view} onChange={setView} label="Вид расписания"/>
+    <section className="planner-period" aria-label="Выбор даты">
+      <div className="planner-date">
+        <div><small>{selected === today ? 'Сегодня' : dayLabel(selected, { weekday: 'long' })}</small><h2>{dateTitle}</h2></div>
+        <div className="planner-navigation">
+          {selected !== today && <button className="link planner-today" onClick={() => setSelected(today)}>Сегодня</button>}
+          {view !== 'month' && <>
+            <IconButton icon={ChevronLeft} label={periodName[0]} onClick={() => setSelected(shift(selected, -period))}/>
+            <IconButton icon={ChevronRight} label={periodName[1]} onClick={() => setSelected(shift(selected, period))}/>
+          </>}
+        </div>
+      </div>
+      {view === 'day' && <Week selected={selected} onSelect={setSelected} active={marks}/>}
+      {view === 'week' && <WeekOverview selected={selected} setSelected={setSelected} items={items}/>}
+      {view === 'month' && <Month selected={selected} onSelect={setSelected} marks={marks} followNavigation/>}
+    </section>
+    <Schedule items={items} selected={selected} actions={actions} store={store} showAdd={false}/>
+    <UpcomingTasks items={items} today={today} setSelected={day => { setSelected(day); setView('day'); }}/>
   </div>;
 }

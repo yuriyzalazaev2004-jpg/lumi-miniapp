@@ -1,0 +1,31 @@
+.service-search{display:flex;align-items:center;gap:8px;min-height:45px;padding:0 12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:15px}
+.service-search input{border:0;background:transparent;padding:8px 0;min-height:43px;font-weight:450;font-size:16px}
+.services-catalog .service{min-height:118px;position:relative;text-align:left;overflow:hidden}
+.services-catalog .service strong{overflow-wrap:anywhere}
+.services-catalog .service::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 9% 0%,var(--accent-soft),transparent 77%);pointer-events:none}
+.profile-screen .profile-cover{display:flex;justify-items:start;gap:14px;align-items:center;text-align:left;padding:16px;background:radial-gradient(ellipse at 12% 1%,var(--accent-soft),transparent 72%),linear-gradient(130deg,var(--panel-violet),var(--panel-blue))}
+.profile-screen .profile-cover strong{font-size:1.26rem;margin-bottom:4px}
+.profile-screen .profile-cover small{display:flex;align-items:center;gap:4px}
+.profile-screen .profile-cover .avatar-chip{width:53px;height:53px}
+.progress-profile .section-head h2{flex:1}
+.profile-progress-lead{display:flex;align-items:center;gap:8px;margin:6px 0 12px;color:var(--accent)}
+.profile-progress-lead strong{font-size:1.12rem}.profile-progress-lead small{font-weight:620}
+.milestones{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.milestones li{display:grid;justify-items:start;gap:3px;min-width:0;background:var(--raised);border:1px solid var(--line);padding:9px;border-radius:13px;font-size:.81rem}
+.milestones .milestone-icon{height:31px;width:31px;display:grid;place-items:center;color:var(--muted);border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.milestones li.earned{background:var(--panel-violet);color:var(--text);border-color:var(--hero-line)}
+.milestones .earned .milestone-icon{color:var(--accent);background:var(--accent-soft);border-color:var(--hero-line)}
+.milestones small{font-size:.68rem}
+.profile-screen .card .button-row{margin-top:8px}
+.activity-summary{background:linear-gradient(130deg,var(--panel-violet),var(--surface))}
+.activity-summary h2{font-size:1.6rem}.activity-summary p{margin-top:4px;font-size:.75rem}
+.daily-activity{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:end}
+.daily-activity button{display:grid;justify-items:center;min-height:70px;align-content:start;padding:4px 1px;border-radius:7px;min-width:0}
+.daily-activity button[aria-pressed=true]{background:var(--accent-soft)}
+.daily-activity button>span{display:flex;align-items:flex-end;width:min(13px,100%);height:52px;background:var(--line);border-radius:9px;overflow:hidden}
+.daily-activity i{width:100%;height:var(--day-value);border-radius:9px;background:linear-gradient(var(--accent),var(--accent-strong))}
+.daily-activity small{font-size:.66rem}.daily-activity.month{gap:1px}
+.daily-activity.month button{padding-inline:0}.daily-activity.month small{font-size:.55rem}
+.activity-inspect{margin-top:8px;background:var(--raised);padding:9px;border-radius:10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:.82rem}
+.progress-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.progress-stats .card{padding:9px;display:grid;gap:3px}.progress-stats svg{color:var(--accent)}.progress-stats strong{font-size:1.25rem}.progress-stats small{font-size:.7rem;overflow-wrap:anywhere}

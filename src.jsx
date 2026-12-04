@@ -1,16 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, CalendarDays, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleCheck, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
 import { dayKey, keys, list } from './app/model.js';
 import { openStorage, readLocal } from './app/storage.js';
 import { actions as recordActions, categories } from './app/records.js';
 import { Dialog, Editor, IconButton } from './app/ui.jsx';
-import { Home, Planner } from './app/planner.jsx';
+import { Planner } from './app/planner.jsx';
+import Home from './app/home.jsx';
 import Finance from './app/finance.jsx';
 import Kitchen from './app/kitchen.jsx';
 import { Cycle, Goals, Habits } from './app/wellbeing.jsx';
 import { Activity, defaultReminder, Directory, Journal, Profile, services, syncText, useReminders } from './app/services.jsx';
 import './app.css';
+import './lumi-shell.css';
 
 const AUTH = 'https://umdoukuwhnzdywytcmun.supabase.co/functions/v1/telegram-auth';
 const NAV = [['home', 'Главная', House], ['calendar', 'Мой день', CalendarDays], ['finance', 'Финансы', Wallet],
@@ -23,15 +25,15 @@ function useTheme(tg) {
   useEffect(() => {
     const query = matchMedia('(prefers-color-scheme: light)');
     const refresh = () => setSystem(tg?.colorScheme || (query.matches ? 'light' : 'dark'));
-    query.addEventListener('change', refresh);
+    if (query.addEventListener) query.addEventListener('change', refresh); else query.addListener?.(refresh);
     tg?.onEvent?.('themeChanged', refresh);
-    return () => { query.removeEventListener('change', refresh); tg?.offEvent?.('themeChanged', refresh); };
+    return () => { if (query.removeEventListener) query.removeEventListener('change', refresh); else query.removeListener?.(refresh); tg?.offEvent?.('themeChanged', refresh); };
   }, [tg]);
   useEffect(() => {
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
     const color = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
-    document.querySelector('meta[name="theme-color"]').content = color;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     for (const method of ['setHeaderColor', 'setBackgroundColor', 'setBottomBarColor']) {
       try { tg?.[method]?.(color); } catch { /* Older Telegram versions. */ }
     }
@@ -53,18 +55,20 @@ function Root() {
     tg?.expand?.();
     if (!tg?.initData) return;
     const controller = new AbortController();
+    let mounted = true;
+    const timeout = setTimeout(() => controller.abort(), 12000);
     fetch(AUTH, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ initData: tg.initData }),
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+      signal: controller.signal,
     }).then(async response => {
       const value = await response.json();
       if (!response.ok || !value.success || !/^\d+$/.test(String(value.user?.id))) throw new Error('Auth');
-      if (!controller.signal.aborted) setAuth({ status: 'verified', user: value.user });
+      if (mounted) setAuth({ status: 'verified', user: value.user });
     }).catch(() => {
-      if (!controller.signal.aborted) setAuth({ status: 'failed' });
-    });
-    return () => controller.abort();
+      if (mounted) setAuth({ status: 'failed' });
+    }).finally(() => clearTimeout(timeout));
+    return () => { mounted = false; clearTimeout(timeout); controller.abort(); };
   }, [retry, tg]);
 
   if (auth.status === 'checking' || auth.status === 'failed') return <div className="shell auth-screen">
@@ -101,6 +105,7 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
   }, []);
 
   function navigate(next, day) {
+    if (page !== next) { try { tg?.HapticFeedback?.selectionChanged?.(); } catch { /* Optional Telegram capability. */ } }
     if (next === 'calendar' && (day || page === 'home')) setSelected(day || today);
     setPage(next);
     window.scrollTo(0, 0);
@@ -138,15 +143,15 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
   }
   return <div className="shell">
     <header className="topbar">
-      {services[page] ? <IconButton icon={ArrowLeft} label="К сервисам" onClick={() => navigate('services')}/>
-        : <button className="wordmark" onClick={() => navigate('home')}><Sparkles size={21}/> LUMI</button>}
+      {services[page] ? <button className="top-back" onClick={()=>navigate('services')}><ArrowLeft size={17}/> Сервисы</button>
+        : <button className="wordmark" aria-label="LUMI, главная" onClick={() => navigate('home')}><span className="brand-icon"><Sparkles size={17}/></span><strong>LUMI</strong></button>}
       <div className="top-actions">
         <span className={'cloud ' + sync} role="status" aria-label={syncText(sync)} title={syncText(sync)}>
-          {sync === 'local' || sync === 'error' ? <CloudOff size={18}/> : <Cloud size={18}/>}</span>
+          {sync === 'local' || sync === 'error' ? <CloudOff size={16}/> : <Cloud size={16}/>}<span className="sync-led" aria-hidden="true"/></span>
         <IconButton icon={resolved === 'dark' ? Sun : Moon} label="Переключить тему" onClick={() => changeTheme(resolved === 'dark' ? 'light' : 'dark')}/>
       </div>
     </header>
-    <main key={page} data-page={page} id="main" aria-busy={sync === 'loading' || undefined}>{screen}</main>
+    <main key={page} tabIndex={-1} data-page={page} id="main" aria-busy={sync === 'loading' || undefined}>{screen}</main>
     <nav className="bottom-nav" aria-label="Главная навигация">{NAV.map(([key, label, Icon]) => {
       const active = page === key || key === 'services' && services[page];
       return <React.Fragment key={key}>{key === 'finance' && <button className="dock-add" aria-label="Быстро добавить" onClick={() => setQuickAdd(true)}><Plus size={23}/></button>}
@@ -162,8 +167,14 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
       <button className="secondary" onClick={() => setImportOpen(false)}>Позже</button>
     </Dialog>}
     {quickAdd && <Dialog title="Быстро добавить" close={() => setQuickAdd(false)}>
-      <div className="quick-grid">{[['task', 'Задача'], ['event', 'Событие'], ['income', 'Доход'], ['expense', 'Расход']].map(([kind, label]) =>
-        <button key={kind} onClick={() => { setQuickAdd(false); actions.item(kind, null, page === 'calendar' ? selected : today); }}>{label}</button>)}</div>
+      <div className="quick-sheet-list">{[
+        ['task','Задача',CircleCheck,'Запланировать дело'],
+        ['event','Событие',CalendarDays,'Добавить в расписание'],
+        ['income','Доход',ArrowDownLeft,'Записать поступление'],
+        ['expense','Расход',ArrowUpRight,'Записать трату'],
+      ].map(([kind,label,Icon,detail])=><button type="button" className={'quick-sheet-row '+kind} key={kind}
+        onClick={()=>{setQuickAdd(false);actions.item(kind,null,page==='calendar'?selected:today);}}>
+        <span className="glyph"><Icon size={19}/></span><span><strong>{label}</strong><small>{detail}</small></span><ChevronRight size={17}/></button>)}</div>
     </Dialog>}
     {editor && <Editor config={editor} close={() => setEditor(null)}/>}
     {error && <div className="toast" role="alert">{error} <button className="link" onClick={() => setError('')}>Закрыть</button></div>}

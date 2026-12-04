@@ -1,21 +1,38 @@
-import React, { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Wallet } from 'lucide-react';
-import { asDate, dayKey, dayLabel, kindOf, money, shift, total, when } from './model.js';
-import { Add, Empty, Heading, Rows, Section, Tabs } from './ui.jsx';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, Clock3, Plus, Search, Target, Wallet } from 'lucide-react';
+import { asDate, dayKey, dayLabel, kindOf, money, shift, titleOf, total, when } from './model.js';
+import { Empty, Heading, Rows, Section, Tabs } from './ui.jsx';
+import './finance-polish.css';
 
 const periodOptions = [['week', 'Неделя'], ['month', 'Месяц'], ['year', 'Год'], ['custom', 'Период']];
-const colors = ['var(--accent)', 'var(--mint)', 'var(--pink)', 'var(--blue)', 'var(--gold)', 'var(--chart-other)'];
+const colors = ['var(--lf-chart-income)', 'var(--lf-chart-expense)', '#71b9fe', '#efa67d', '#ed88b1', '#a8adc5'];
 
 const series = [
-  ['value', 'Результат', 'var(--accent)'],
-  ['income', 'Доходы', 'var(--mint)'],
-  ['expense', 'Расходы', 'var(--pink)'],
+  ['income', 'Доходы', 'var(--lf-chart-income)'],
+  ['expense', 'Расходы', 'var(--lf-chart-expense)'],
+  ['value', 'Разница', 'var(--lf-chart-value)'],
 ];
 const compact = new Intl.NumberFormat('ru', { notation: 'compact', maximumFractionDigits: 1 });
 
 function Trend({ points, from, to }) {
+  const gradient = useId();
+  const plot = useRef(null);
+  const [width, setWidth] = useState(344);
+  useEffect(() => {
+    const node = plot.current;
+    if (!node) return;
+    const measure = () => setWidth(Math.max(220, Math.round(node.getBoundingClientRect().width)));
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const [active, setActive] = useState(null);
-  const [visible, setVisible] = useState(['value', 'income', 'expense']);
+  const [visible, setVisible] = useState(['income', 'expense']);
   const enabled = series.filter(([key]) => visible.includes(key));
   const values = points.flatMap(point => enabled.map(([key]) => point[key]));
   const low = values.reduce((min, n) => Math.min(min, n), 0);
@@ -23,7 +40,8 @@ function Trend({ points, from, to }) {
   const y = value => 146 - (value - low) * 125 / (high - low);
   const elapsed = date => +asDate(date);
   const duration = elapsed(to) - elapsed(from);
-  const xAt = date => duration ? 7 + 278 * (elapsed(date) - elapsed(from)) / duration : 146;
+  const xEnd = width - 58;
+  const xAt = date => duration ? 5 + (xEnd - 5) * (elapsed(date) - elapsed(from)) / duration : (xEnd + 5) / 2;
   const markers = points.map(point => ({ ...point, x: xAt(point.date) }));
   const path = key => markers.flatMap((point, index) => [
     ...(index ? [point.x + ',' + y(markers[index - 1][key])] : []), point.x + ',' + y(point[key]),
@@ -33,7 +51,9 @@ function Trend({ points, from, to }) {
   const ticks = [...new Set(Array.from({ length: 4 }, (_, index) => dayKey(new Date(elapsed(from) + duration * index / 3))))];
 
   function inspect(event) {
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(event.currentTarget.getScreenCTM().inverse());
+    const matrix = event.currentTarget.getScreenCTM();
+    if (!matrix) return;
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     const nearest = markers.reduce((best, marker) => Math.abs(marker.x - point.x) < Math.abs(best.x - point.x) ? marker : best);
     setActive(nearest.date);
   }
@@ -46,30 +66,30 @@ function Trend({ points, from, to }) {
       </button>)}</div>
     <output className="chart-detail" aria-live="off"><small>{dayLabel(selection.date)}</small>
       {enabled.map(([key, label, color]) => <span key={key}><i style={{background: color}}/>{label} <strong>{money(selection[key])}</strong></span>)}</output>
-    <div className="chart-frame">
-      <svg viewBox="0 0 344 178" role="img" aria-label="Накопительный результат по операциям за период">
-        <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stopColor="var(--accent)" stopOpacity=".26"/><stop offset="1" stopColor="var(--accent)" stopOpacity="0"/></linearGradient></defs>
-        <g transform="translate(46 0)">
-          {axis.map((value, index) => <g key={index}><line x1="-3" x2="291" y1={y(value)} y2={y(value)} stroke="var(--line)" strokeDasharray="4 4"/>
+    <div className="chart-frame" ref={plot}>
+      <svg viewBox={`0 0 ${width} 178`} preserveAspectRatio="none" role="img" aria-label="Накопительный результат по операциям за период">
+        <defs><linearGradient id={gradient} x2="0%" y2="100%"><stop stopColor="var(--lf-chart-income)" stopOpacity=".26"/><stop offset="1" stopColor="var(--lf-chart-income)" stopOpacity="0"/></linearGradient></defs>
+        <g transform="translate(49 0)">
+          {axis.map((value, index) => <g key={index}><line x1="-3" x2={xEnd + 2} y1={y(value)} y2={y(value)} stroke="var(--line)" strokeDasharray="4 4"/>
             <text x="-8" y={y(value)+3} textAnchor="end">{compact.format(value)}</text></g>)}
           {ticks.map((date, index) => {
             const x = xAt(date);
             return <g key={date}><line x1={x} x2={x} y1="20" y2="146" stroke="var(--line)"/>
-              <text x={x} y="166" textAnchor={index === 0 && ticks.length > 1 ? 'start' : index === ticks.length - 1 && ticks.length > 1 ? 'end' : 'middle'}>{dayLabel(date)}</text></g>;
+              <text x={x} y="166" textAnchor={index === 0 && ticks.length > 1 ? 'start' : index === ticks.length - 1 && ticks.length > 1 ? 'end' : 'middle'}>{dayLabel(date, { day: 'numeric', month: 'numeric' })}</text></g>;
           })}
-          {visible.includes('value') && <polygon points={`${markers[0].x},${y(0)} ${path('value')} ${markers.at(-1).x},${y(0)}`} fill="url(#chart-fill)"/>}
+          {visible.includes('income') && <polygon points={`${markers[0].x},${y(0)} ${path('income')} ${markers.at(-1).x},${y(0)}`} fill={`url(#${gradient})`}/>}
           {enabled.map(([key, , color]) => <polyline key={key} points={path(key)}
-            fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}
+            fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"/>)}
           <line x1={selection.x} x2={selection.x} y1="16" y2="146" stroke="var(--muted)" strokeDasharray="4 4"/>
           {enabled.map(([key, , color]) => <circle key={key} cx={selection.x} cy={y(selection[key])} r="4" fill={color} stroke="var(--surface)" strokeWidth="1.5"/>)}
-          <rect className="chart-target" x="-3" y="12" width="294" height="140" fill="transparent"
-            onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); inspect(event); }} onPointerMove={event => {
-              if (event.pointerType === 'mouse' || event.currentTarget.hasPointerCapture(event.pointerId)) inspect(event);
+          <rect className="chart-target" x="-3" y="12" width={xEnd + 5} height="140" fill="transparent"
+            onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); inspect(event); }} onPointerMove={event => {
+              if (event.pointerType === 'mouse' || event.currentTarget.hasPointerCapture?.(event.pointerId)) inspect(event);
             }}/>
         </g>
       </svg>
     </div>
-    {points.length > 1 && <input aria-label="Дата на графике" aria-valuetext={dayLabel(selection.date)} type="range" min="0" max={points.length - 1}
+    {points.length > 1 && <input className="lf-scrubber" aria-label="Дата на графике" aria-valuetext={[dayLabel(selection.date), ...enabled.map(([key, label]) => label + ': ' + money(selection[key]))].join(', ')} type="range" min="0" max={points.length - 1}
       value={markers.indexOf(selection)} onChange={event => setActive(markers[Number(event.target.value)].date)}/>}
   </div>;
 }
@@ -110,7 +130,7 @@ export default function Finance({ items, goals, actions, navigate, today }) {
   const to = period === 'custom' ? end : today;
   const valid = from && to && from <= to;
   const transactions = items.filter(row => ['income', 'expense'].includes(kindOf(row)))
-    .map(row => ({ ...row, amount: Math.abs(Number(row.amount) || 0) }));
+    .map(row => ({ ...row, kind: kindOf(row), amount: Math.abs(Number(row.amount) || 0) }));
   const income = rows => total(rows.filter(row => kindOf(row) === 'income'));
   const expense = rows => total(rows.filter(row => kindOf(row) === 'expense'));
   const sliced = valid ? transactions.filter(row => row.date >= from && row.date <= to).sort(when) : [];
@@ -127,32 +147,82 @@ export default function Finance({ items, goals, actions, navigate, today }) {
     return { date, value: cumulativeIncome - cumulativeExpense, income: cumulativeIncome, expense: cumulativeExpense };
   });
   const history = [...sliced].reverse().filter(row => (filter === 'all' || kindOf(row) === filter) &&
-    [row.title, row.category, row.notes].some(value => String(value || '').toLowerCase().includes(query.toLowerCase().trim())));
-  return <div className="flow"><Heading title="Финансы" subtitle="Учёт и планирование" icon={Wallet}/>
-    <section className="hero finance-hero ledger"><span className="ledger-mark"><Wallet size={96} strokeWidth={1}/></span><small>Общий баланс</small><strong>{money(income(transactions) - expense(transactions))}</strong>
-      <div className="split"><Add onClick={() => actions.item('income')}>Доход</Add><Add onClick={() => actions.item('expense')}>Расход</Add></div>
-    </section>
-    <Tabs options={periodOptions} value={period} onChange={setPeriod} label="Период статистики"/>
-    {period === 'custom' && <div className="filters"><label>С<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
-      <label>По<input type="date" value={end} onChange={e => setEnd(e.target.value)}/></label></div>}
-    {!valid && <p className="error" role="alert">Укажите начало и конец периода в правильном порядке.</p>}
-    <Section title="Движение денег" className="card chart-card">
-      <div className="chart-summary">
-        <div><ArrowDownLeft size={16}/><small>Доходы за период</small><strong>{money(income(sliced))}</strong></div>
-        <div><ArrowUpRight size={16}/><small>Расходы за период</small><strong>{money(expense(sliced))}</strong></div>
-      </div>{sliced.length ? <Trend points={points} from={from} to={to}/> : <Empty>Добавьте операции за выбранный период.</Empty>}</Section>
-    <Section title="Категории расходов" className="card"><Breakdown expenses={sliced.filter(row => kindOf(row) === 'expense')}/></Section>
-    <div className="quick-grid">
-      <button onClick={() => navigate('debts')}>Долги</button><button onClick={() => navigate('subscriptions')}>Платежи</button>
-      <button onClick={() => navigate('goals')}>Цели · {goals.filter(goal => goal.goalType !== 'personal').length}</button>
+    [titleOf(row), row.category, row.notes].some(value => String(value || '').toLowerCase().includes(query.toLowerCase().trim())));
+  const allBalance = income(transactions) - expense(transactions);
+  const savings = goals.filter(goal => goal.goalType !== 'personal');
+  const saved = total(savings);
+  const target = savings.reduce((sum, goal) => sum + Math.max(0, Number(goal.target) || 0), 0);
+  const accumulatedPercent = target > 0 ? Math.max(0, Math.min(100, Math.round(saved / target * 100))) : 0;
+  const openDebts = items.filter(row => kindOf(row) === 'debt' && Number(row.amount) > (Number(row.paid) || 0)).length;
+  const payments = items.filter(row => kindOf(row) === 'subscription').length;
+  const historyByDate = history.reduce((days, row) => {
+    if (!days.has(row.date)) days.set(row.date, []);
+    days.get(row.date).push(row);
+    return days;
+  }, new Map());
+  const rangeLabel = valid ? `${dayLabel(from)} — ${dayLabel(to)}` : 'Период не выбран';
+
+  return <div className="flow lumi-finance">
+    <Heading title="Финансы" subtitle="Личные деньги" icon={Wallet}/>
+    <div className="lf-overview">
+      <section className="lf-balance" aria-label="Общий баланс">
+        <Wallet className="lf-watermark" size={140} strokeWidth={1} aria-hidden="true"/>
+        <div className="lf-topline"><span className="lf-icon"><Wallet size={19}/></span><span>Общий баланс</span></div>
+        <strong className="lf-figure">{money(allBalance)}</strong>
+        <div className="lf-actions">
+          <button type="button" className="lf-action lf-action-income" onClick={() => actions.item('income')}><Plus size={19}/> Доход</button>
+          <button type="button" className="lf-action lf-action-expense" onClick={() => actions.item('expense')}><ArrowUpRight size={19}/> Расход</button>
+        </div>
+      </section>
+      <button type="button" className="lf-savings" onClick={() => navigate('goals')}>
+        <div className="lf-topline"><span className="lf-icon"><Target size={19}/></span><span>Накопления</span><ChevronRight className="lf-chevron" size={19}/></div>
+        <strong className="lf-figure">{money(saved)}</strong>
+        {target > 0 ? <><div className="lf-progress-meta"><span>Цель {money(target)}</span><strong>{accumulatedPercent}%</strong></div>
+          <div className="lf-progress" role="progressbar" aria-label="Прогресс накоплений" aria-valuenow={accumulatedPercent}><i style={{width: accumulatedPercent + '%'}}/></div></>
+        : <small>{savings.length ? 'Укажите сумму, чтобы видеть прогресс' : 'Создайте первую финансовую цель'}</small>}
+      </button>
     </div>
-    <Section title="История операций">
-      <div className="filters"><label>Поиск<input type="search" value={query} onChange={e => setQuery(e.target.value)}/></label>
-        <label>Тип<select value={filter} onChange={e => setFilter(e.target.value)}><option value="all">Все</option><option value="income">Доходы</option><option value="expense">Расходы</option></select></label></div>
-      <Rows rows={history} {...actions.itemRows} leading={row => kindOf(row) === 'income'
-        ? <span className="row-mark mint"><ArrowDownLeft size={15}/></span>
-        : <span className="row-mark pink"><ArrowUpRight size={15}/></span>} detail={r => [dayLabel(r.date), r.category].filter(Boolean).join(' · ')}
-        amount={r => (kindOf(r) === 'expense' ? '−' : '+') + money(r.amount)} empty="Операций по этому фильтру нет."/>
+    <div className="lf-shortcuts">
+      <button type="button" onClick={() => navigate('debts')}><span className="lf-icon lf-violet"><CircleDollarSign size={19}/></span><span><strong>Долги</strong><small>Открыто: {openDebts}</small></span><ChevronRight size={17}/></button>
+      <button type="button" onClick={() => navigate('subscriptions')}><span className="lf-icon lf-blue"><Clock3 size={19}/></span><span><strong>Платежи</strong><small>Записей: {payments}</small></span><ChevronRight size={17}/></button>
+    </div>
+
+    <Section title="Движение денег" className="card lf-panel lf-chart">
+      <div className="lf-period">
+        <Tabs options={periodOptions} value={period} onChange={setPeriod} label="Период статистики"/>
+        <span className="lf-range"><CalendarDays size={15}/>{rangeLabel}</span>
+      </div>
+      {period === 'custom' && <div className="filters lf-date-inputs"><label>С<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
+        <label>По<input type="date" value={end} onChange={e => setEnd(e.target.value)}/></label></div>}
+      {!valid ? <p className="error" role="alert">Укажите начало и конец периода в правильном порядке.</p> : <>
+        <div className="lf-summary">
+          <div><span className="lf-icon lf-green"><ArrowDownLeft size={17}/></span><div><small>Доходы</small><strong>{money(income(sliced))}</strong></div></div>
+          <div><span className="lf-icon lf-violet"><ArrowUpRight size={17}/></span><div><small>Расходы</small><strong>{money(expense(sliced))}</strong></div></div>
+        </div>
+        {sliced.length ? <Trend key={from + ':' + to} points={points} from={from} to={to}/> :
+          <div className="lf-blank"><Wallet size={26}/><Empty>За этот период операций нет</Empty><small>Добавьте доход или расход либо выберите другой период.</small></div>}
+      </>}
+    </Section>
+
+    <Section title="Категории расходов" className="card lf-panel lf-breakdown">
+      <Breakdown expenses={sliced.filter(row => kindOf(row) === 'expense')}/>
+    </Section>
+
+    <Section title="История операций" className="lf-history" action={<span className="lf-count">{history.length}</span>}>
+      <div className="lf-history-controls">
+        <label className="lf-search"><Search size={18}/><input aria-label="Поиск операций" type="search" placeholder="Название, категория или заметка" value={query} onChange={e => setQuery(e.target.value)}/></label>
+        <Tabs options={[[ 'all', 'Все' ], [ 'income', 'Доходы' ], [ 'expense', 'Расходы' ]]} value={filter} onChange={setFilter} label="Тип операции"/>
+      </div>
+      {!history.length ? <div className="card lf-panel"><Empty>{sliced.length ? 'Ничего не найдено. Попробуйте другой запрос или фильтр.' : 'Нет операций за выбранный период.'}</Empty></div> :
+        [...historyByDate].map(([date, rows]) => <div className="lf-day-group" key={date}>
+          <div className="lf-day-label"><strong>{date === today ? 'Сегодня' : date === shift(today, -1) ? 'Вчера' : dayLabel(date, {day: 'numeric', month: 'long', year: 'numeric'})}</strong>
+            <span>{money(income(rows) - expense(rows))}</span></div>
+          <Rows rows={rows} {...actions.itemRows} leading={row => kindOf(row) === 'income'
+            ? <span className="lf-icon lf-green"><ArrowDownLeft size={16}/></span>
+            : <span className="lf-icon lf-violet"><ArrowUpRight size={16}/></span>}
+            detail={r => [r.category || 'Без категории', r.notes].filter(Boolean).join(' · ')}
+            amount={r => <b className={kindOf(r) === 'expense' ? 'lf-negative' : 'lf-positive'}>{kindOf(r) === 'expense' ? '−' : '+'}{money(r.amount)}</b>}/>
+        </div>)}
     </Section>
   </div>;
 }

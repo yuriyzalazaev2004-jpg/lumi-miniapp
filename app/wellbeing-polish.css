@@ -1,0 +1,88 @@
+.wb-screen {
+  --wb-surface: color-mix(in srgb, var(--surface), var(--background) 24%);
+  --wb-panel: color-mix(in srgb, var(--surface), var(--accent) 9%);
+  --wb-gradient: linear-gradient(104deg,#5c64f3,#a44ee9 85%);
+  --wb-orbit: conic-gradient(from 6deg,#6867ff,#ac55ee 57%,#765df3);
+}
+.wb-screen :is(.wb-overview,.wb-week,.wb-habit,.wb-heat,.wb-medals .card) { border-radius: 22px; background: var(--wb-surface); }
+.wb-habits .wb-overview {
+  padding: clamp(16px,4vw,25px);
+  background: radial-gradient(ellipse at 92% -8%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 58%),linear-gradient(140deg,var(--wb-panel),var(--wb-surface) 74%);
+}
+.wb-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.wb-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: .73rem; font-weight: 720; }
+.wb-summary h2 { font-size: clamp(1.7rem,6.7vw,2.4rem); margin: 4px 0 1px; line-height: 1.12; letter-spacing: -.055em; }
+.wb-summary p, .wb-summary-footer { color: var(--muted); font-size: .84rem; }
+.wb-ring { display: grid; width: 32px; aspect-ratio: 1; place-items: center; border-radius: 50%; padding: 3px; position: relative; flex-shrink: 0; background: var(--line); }
+.wb-ring::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--wb-orbit); mask: conic-gradient(#000 var(--wb-value),transparent 0); }
+.wb-ring > span { width: 100%; aspect-ratio: 1; display: grid; place-items: center; position: relative; border-radius: inherit; background: var(--wb-surface); color: var(--muted); font-size: .75rem; }
+.wb-ring-main { width: clamp(76px,23vw,110px); padding: 6px; }
+.wb-ring-main > span { background: var(--wb-panel); color: var(--text); font-size: clamp(1.15rem,4vw,1.58rem); font-variant-numeric: tabular-nums; letter-spacing: -.07em; }
+.wb-bars { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; margin-top: 16px; }
+.wb-bars button { display: grid; justify-items: center; gap: 5px; padding: 5px 1px; border-radius: 12px; }
+.wb-bars button[aria-pressed="true"],.wb-bars button:hover { background: var(--accent-soft); }
+.wb-bars i { position: relative; overflow: hidden; width: min(100%,14px); height: 48px; border-radius: 20px; background: var(--line); }
+.wb-bars i::after,.wb-meter i { content: ''; display: block; position: absolute; background: var(--wb-gradient); border-radius: inherit; }
+.wb-bars i::after { inset: auto 0 0; height: var(--wb-value); background: linear-gradient(0deg,#6068f4,#a84dea); }
+.wb-bars small { color: var(--muted); text-transform: capitalize; }
+.wb-summary-footer { border-top: 1px solid var(--line); display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; }
+.wb-summary-footer strong,.wb-habit-progress strong { font-variant-numeric: tabular-nums; color: var(--accent); }
+.wb-habits .wb-week { padding: 8px; }
+.wb-week-heading { display: flex; align-items: center; justify-content: space-between; }
+.wb-week-heading > strong { text-transform: capitalize; font-size: .86rem; }
+.wb-week-heading .icon-button { min-width: 40px; min-height: 40px; }
+.wb-week-days,.wb-habit-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
+.wb-week-days button { display: grid; justify-items: center; gap: 3px; min-height: 54px; padding: 5px 0; border-radius: 11px; }
+.wb-week-days small { color: var(--muted); text-transform: capitalize; }
+.wb-week-days strong { line-height: 1; font-size: .87rem; }
+.wb-week-days i { width: 4px; height: 4px; border-radius: 50%; }
+.wb-week-days .has-activity { background: var(--accent); }
+.wb-week-days button[aria-current="date"] strong { color: var(--accent); }
+.wb-week-days button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.wb-habits .wb-habit { padding: clamp(12px,3vw,17px); display: grid; gap: 10px; }
+.wb-habit-head { display: flex; gap: 9px; align-items: center; }
+.wb-habit-icon,.wb-medals .card > span { display: grid; place-items: center; width: 43px; aspect-ratio: 1; border-radius: 15px; background: var(--accent-soft); color: var(--accent); flex-shrink: 0; }
+.wb-habit[data-tone="1"] .wb-habit-icon { color: var(--mint); background: color-mix(in srgb,var(--mint) 13%,transparent); }
+.wb-habit[data-tone="2"] .wb-habit-icon { color: var(--gold); background: color-mix(in srgb,var(--gold) 13%,transparent); }
+.wb-habit-title { display: grid; gap: 3px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wb-habit-title small { color: var(--muted); font-size: .76rem; }
+.wb-habit-check,.wb-habit-days button { display: grid; place-items: center; min-height: 44px; padding: 0; border-radius: 13px; }
+.wb-habit-check .wb-ring { width: 44px; }
+.wb-habit button[aria-pressed="true"] .wb-ring > span { color: var(--mint); }
+.wb-habit-progress { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: .74rem; }
+.wb-meter { position: relative; overflow: hidden; height: 5px; border-radius: 50px; background: var(--line); margin-top: -5px; }
+.wb-meter i { height: 100%; width: var(--wb-value); }
+.wb-habit-days .wb-day-active { background: var(--accent-soft); }
+.wb-habit-days button:disabled { opacity: .48; }
+.wb-habit-actions { display: flex; justify-content: flex-end; gap: 4px; border-top: 1px solid var(--line); padding-top: 4px; }
+.wb-habit-actions .icon-button { min-width: 40px; min-height: 40px; }
+.wb-habit-actions svg { width: 16px; }
+.wb-heat-heading { display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 12px; }
+.wb-heat-heading h2 { margin-top: 3px; }
+.wb-heat-heading .secondary { min-height: 40px; padding-inline: 8px; }
+.wb-habits .wb-heat { --wb-intensity-0: var(--line); --wb-intensity-1: #6661e18a; --wb-intensity-2: #6462eb; --wb-intensity-3: #805af2; --wb-intensity-4: #a752ee; }
+.wb-heatmap { display: grid; grid-template: repeat(7,auto) / repeat(12,minmax(0,1fr)); grid-auto-flow: column; gap: 4px; max-width: 420px; }
+.wb-heatmap button { width: 100%; padding: 0; aspect-ratio: 1; border-radius: min(5px,1vw); background: var(--wb-intensity-0); }
+.wb-heatmap button[data-intensity="1"],.wb-heat-foot i:nth-of-type(1) { background: var(--wb-intensity-1); }
+.wb-heatmap button[data-intensity="2"],.wb-heat-foot i:nth-of-type(2) { background: var(--wb-intensity-2); }
+.wb-heatmap button[data-intensity="3"],.wb-heat-foot i:nth-of-type(3) { background: var(--wb-intensity-3); }
+.wb-heatmap button[data-intensity="4"],.wb-heat-foot i:nth-of-type(4) { background: var(--wb-intensity-4); }
+.wb-heatmap button:disabled { opacity: .34; }
+.wb-heatmap button[aria-pressed="true"] { outline: 1px solid var(--accent); outline-offset: 1px; }
+.wb-heat-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 10px; color: var(--muted); font-size: .71rem; }
+.wb-heat-foot span { display: inline-flex; align-items: center; gap: 3px; }
+.wb-heat-foot i { width: 8px; height: 8px; border-radius: 2px; }
+.wb-medals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.wb-medals .card { display: grid; gap: 5px; padding: 9px 5px; justify-items: center; text-align: center; font-size: .82rem; }
+.wb-medals .card > span { width: 38px; border-radius: 12px; }
+.wb-medals .card:not([data-earned="true"]) > span { color: var(--muted); background: var(--line); }
+.wb-medals .card[data-earned="true"] { background: linear-gradient(155deg,var(--wb-panel),var(--wb-surface)); }
+.wb-goals .ledger { border-radius: 24px; }
+.wb-goals .goal-card { padding: clamp(10px,3vw,16px); border-radius: 20px; gap: 9px; }
+.wb-goals .goal-card .progress-track i { background: var(--wb-gradient); }
+.wb-goals .goal-top .icon-button { min-width: 35px; min-height: 40px; }
+.wb-cycle .cycle-hero { justify-content: flex-start; gap: clamp(12px,4vw,24px); border-radius: 24px; background: radial-gradient(ellipse at 12% -40%,var(--panel-rose),transparent 75%),linear-gradient(145deg,var(--wb-panel),var(--wb-surface)); }
+.wb-cycle .cycle-orbit { width: clamp(50px,14vw,76px); aspect-ratio: 1; }
+.wb-cycle .hero-link { min-height: 40px; }
+@media (min-width: 720px) { .wb-habits .habit-list { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 340px) { .wb-habit-days .wb-ring { width: 28px; } .wb-week-days small { font-size: .63rem; } .wb-heatmap { gap: 3px; } }

@@ -1,0 +1,39 @@
+.home-premium{gap:17px}
+.home-welcome{justify-content:space-between;margin:5px 0;padding:5px 0 0}
+.home-welcome h1{font-size:clamp(2rem,7.1vw,3rem);margin-top:5px}
+.home-welcome .home-date{color:var(--muted);font-size:.76rem;font-weight:680;letter-spacing:.015em;text-transform:capitalize}
+.home-welcome .avatar-chip{width:44px;height:44px}
+.home-mission{position:relative;isolation:isolate;border:1px solid #a68aff42;border-radius:26px;overflow:hidden;padding:15px 13px 10px;background:radial-gradient(ellipse at 63% 0%,#9f6bff6b,transparent 58%),linear-gradient(120deg,#1d1942 6%,#292153 57%,#342365 100%);box-shadow:0 12px 32px #110c333e,inset 0 1px 0 #e4dcff25;color:#faf6ff}
+.mission-inner{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(90px,31%,142px);align-items:center;gap:4px;min-height:145px;margin-bottom:12px}
+.mission-copy{z-index:1;align-self:center;padding:1px 4px 4px;min-width:0}
+.mission-kicker{display:flex;align-items:center;gap:7px;color:#dfcfff;font-size:.73rem;font-weight:760;text-transform:uppercase;letter-spacing:.11em}
+.mission-kicker>span{display:inline-block;width:6px;aspect-ratio:1;border-radius:50%;background:#c9b0ff;box-shadow:0 0 12px #dbbdff}
+.mission-copy h2{color:#fbf6ff;font-size:clamp(1.34rem,5.1vw,2.1rem);letter-spacing:-.05em;line-height:1.04;margin:7px 0 6px;overflow-wrap:anywhere}
+.mission-copy>p:not(.mission-kicker){color:#e1d8f6;font-size:.78rem}
+.mission-action{display:inline-flex;gap:8px;align-items:center;min-height:38px;color:#fff4ff;font-size:.79rem;font-weight:760;margin-top:8px;padding:4px 9px;border:1px solid #e8dbff54;border-radius:12px;background:#a583ff27}
+.mission-art{display:grid;place-items:center;position:relative;aspect-ratio:1;isolation:isolate}
+.mission-art .mission-orbit{position:absolute;inset:-12% -8%;background:var(--lumi-orbit,radial-gradient(ellipse,#9878f744 23%,#c9b1ff66 33%,transparent 56%)) center/contain no-repeat;z-index:-1;pointer-events:none}
+.mission-art>span{color:#fff;font-size:clamp(1.1rem,5.5vw,2rem);font-weight:770;letter-spacing:-.055em;z-index:1;text-shadow:0 1px 11px #2b1856;transform:translateY(3px)}
+.mission-week{border-top:1px solid #bba8f744;padding-top:8px}
+.mission-week .week-strip{gap:3px}
+.mission-week .week-strip button{color:#f5eefe;background:#120d361e;min-height:47px;border:1px solid transparent;border-radius:12px}
+.mission-week .week-strip small{color:#dfd3f0}.mission-week .week-strip button[aria-pressed=true]{background:#e7d8ff;color:#352071;border-color:#f6eeff}.mission-week .week-strip button[aria-pressed=true] small{color:#51368b}
+.home-insights .home-tile{position:relative;grid-template-columns:1fr;gap:5px;min-height:105px;border:1px solid var(--line);border-radius:20px;padding:11px 12px;background:linear-gradient(140deg,var(--panel-green),var(--surface) 80%)}
+.home-insights .home-tile.habits{background:linear-gradient(140deg,var(--panel-violet),var(--surface) 80%)}
+.home-insights .home-tile .glyph{width:33px;height:33px;grid-row:auto}
+.home-tile .tile-arrow{position:absolute;top:11px;right:11px;color:var(--muted)}
+.home-insights .home-tile strong{grid-column:auto;font-size:clamp(1.12rem,4.7vw,1.52rem);font-variant-numeric:tabular-nums}.home-tile strong span{color:var(--muted);font-size:.74em}
+.home-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.home-shortcuts button{justify-content:center;min-width:0;gap:5px;padding-inline:4px;min-height:44px}
+.home-shortcuts button svg{color:var(--accent)}
+.home-upnext{display:flex;text-align:left;align-items:center;gap:11px;min-width:0;border-left:3px solid var(--accent)}
+.home-upnext .event-copy{flex:1;display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.home-upnext .event-copy span{display:flex;gap:5px;align-items:center;color:var(--muted);font-size:.78rem}
+@media(min-width:650px){.home-mission{padding:18px 22px 13px}.mission-inner{min-height:172px}.home-insights .home-tile{padding:14px 16px}.home-premium{gap:19px}}
+.mission-art{--lumi-orbit:url('../assets/lumi-orbit.webp')}
+@media(min-width:740px){
+ .home-premium{grid-template-columns:1.55fr 1fr}
+ .home-premium > :not(.home-mission,.home-insights){grid-column:1/-1}
+ .home-insights{grid-template-columns:1fr!important;gap:8px}
+ .home-insights .home-tile{min-height:0;align-content:center}
+}

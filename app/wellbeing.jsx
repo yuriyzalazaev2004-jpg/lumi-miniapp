@@ -1,16 +1,31 @@
 import React, { useState } from 'react';
-import { Check, Flame, Heart, Pencil, Sparkles, Target, Trash2, Trophy, Wallet } from 'lucide-react';
+import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Flame, Heart, Pencil, Sparkles, Target, Trash2, Trophy, Wallet } from 'lucide-react';
 import { asDate, dayLabel, keys, list, money, shift, streak, titleOf } from './model.js';
 import { field, required } from './records.js';
-import { Month, Week } from './planner.jsx';
-import { Add, Empty, Heading, IconButton, Ring, Rows, Section } from './ui.jsx';
+import { Month } from './planner.jsx';
+import { Add, Empty, Heading, IconButton, Rows, Section } from './ui.jsx';
+
+import './wellbeing-polish.css';
+
+function HabitRing({ value, children, className = '' }) {
+  return <span className={'wb-ring ' + className} style={{ '--wb-value': value + '%' }}>
+    <span>{children}</span>
+  </span>;
+}
 
 export function Habits({ habits, store, today, actions }) {
-  const [selected, setSelected] = useState(today);
+  const [picked, setPicked] = useState(null);
+  const selected = picked || today;
+  const setSelected = setPicked;
   const [monthOpen, setMonthOpen] = useState(false);
   const marks = {};
-  habits.forEach(habit => (habit.dates || []).forEach(day => { marks[day] = 'Есть выполнения'; }));
-  const done = habits.filter(habit => habit.dates?.includes(today)).length;
+  const counts = {};
+  habits.forEach(habit => new Set(habit.dates || []).forEach(day => {
+    counts[day] = (counts[day] || 0) + 1;
+    marks[day] = 'Есть выполнения';
+  }));
+  const done = counts[selected] || 0;
+  const score = habits.length ? Math.round(100 * done / habits.length) : 0;
   const best = habits.reduce((record, habit) => {
     let current = 0;
     let previous = '';
@@ -23,49 +38,79 @@ export function Habits({ habits, store, today, actions }) {
   }, 0);
   const start = shift(selected, -((asDate(selected).getDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, index) => shift(start, index));
+  const endOfCurrentWeek = shift(today, 6 - (asDate(today).getDay() + 6) % 7);
+  const heatmap = Array.from({ length: 84 }, (_, index) => shift(endOfCurrentWeek, index - 83));
+  const weekTotal = days.reduce((sum, day) => sum + (counts[day] || 0), 0);
   function toggle(row, day = selected) {
+    if (day > today) return;
     actions.attempt(() => store.update(keys.habits, value => list(value).map(habit => {
       if (habit.id !== row.id) return habit;
       const dates = habit.dates || [];
       return { ...habit, dates: dates.includes(day) ? dates.filter(date => date !== day) : [...dates, day] };
     })));
   }
-  return <div className="flow"><Heading title="Привычки" subtitle="Ежедневный ритм" icon={Flame}/>
-    <section className="card habit-overview">
-      <div className="habit-summary"><div><small>Сегодня</small><h2>{done} из {habits.length} выполнено</h2></div>
-        <Ring value={habits.length ? Math.round(100 * done / habits.length) : 0}/></div>
-      <div className="habit-bars" aria-label="Отметки за неделю">{days.map(day => {
-        const count = habits.filter(habit => habit.dates?.includes(day)).length;
+  return <div className="flow wb-screen wb-habits"><Heading title="Привычки" subtitle="Ежедневный ритм" icon={Flame}/>
+    <section className="card wb-overview" aria-label="Прогресс привычек">
+      <div className="wb-summary"><div><span className="wb-eyebrow"><Activity size={14}/>{selected === today ? 'Сегодня' : dayLabel(selected)}</span>
+        <h2>{done} из {habits.length}</h2><p>привычек выполнено</p></div>
+        <HabitRing className="wb-ring-main" value={score}><strong>{score}%</strong></HabitRing></div>
+      <div className="wb-bars" role="group" aria-label="Отметки за неделю">{days.map(day => {
+        const count = counts[day] || 0;
         return <button key={day} onClick={() => setSelected(day)} aria-pressed={selected === day}
-          aria-label={dayLabel(day) + ' · выполнено ' + count}><i style={{ '--bar': (habits.length ? count / habits.length * 100 : 0) + '%' }}/><small>{dayLabel(day, { weekday: 'short' })}</small></button>;
+          aria-label={dayLabel(day) + ' · выполнено ' + count}>
+          <i aria-hidden="true" style={{ '--wb-value': (habits.length ? count / habits.length * 100 : 0) + '%' }}/><small>{dayLabel(day, { weekday: 'short' })}</small>
+        </button>;
       })}</div>
+      <div className="wb-summary-footer"><span>Выполнений за неделю</span><strong>{weekTotal}</strong></div>
     </section>
-    <Week selected={selected} onSelect={setSelected} active={day => marks[day]}/>
-    <button className="secondary month-toggle" aria-expanded={monthOpen} onClick={() => setMonthOpen(!monthOpen)}>Календарь активности</button>
-    {monthOpen && <Month selected={selected} onSelect={setSelected} marks={marks}/>}
-    <Section title={'Отметки · ' + dayLabel(selected)} action={<Add onClick={() => actions.habit()}/>}>
-      {!habits.length && <div className="card"><Empty>Записей пока нет.</Empty></div>}
-      <div className="habit-list">{habits.map(habit => {
+    <section className="card wb-week" aria-label="Выбор дня">
+      <div className="wb-week-heading"><IconButton icon={ChevronLeft} label="Предыдущая неделя" onClick={() => setSelected(shift(selected, -7))}/>
+        <strong>{dayLabel(selected, { month: 'long', year: 'numeric' })}</strong>
+        <IconButton icon={ChevronRight} label="Следующая неделя" onClick={() => setSelected(shift(selected, 7))}/></div>
+      <div className="wb-week-days">{days.map(day => <button key={day} onClick={() => setSelected(day)} aria-pressed={selected === day}
+        aria-current={day === today ? 'date' : undefined} aria-label={dayLabel(day)}>
+        <small>{dayLabel(day, { weekday: 'short' })}</small><strong>{Number(day.slice(-2))}</strong><i className={marks[day] ? 'has-activity' : ''}/>
+      </button>)}</div>
+    </section>
+    <Section title={selected === today ? 'Привычки на сегодня' : 'Отметки · ' + dayLabel(selected)} action={<Add onClick={() => actions.habit()}/>}>
+      {!habits.length && <div className="card"><Empty>Добавьте первую привычку и отмечайте её выполнение.</Empty></div>}
+      <div className="habit-list">{habits.map((habit, index) => {
         const dates = habit.dates || [];
-        return <article className="card habit-card" key={habit.id}>
-          <div className="habit-card-head"><span className="glyph"><Flame size={19}/></span><div><strong>{titleOf(habit)}</strong>
-            <small>Серия {streak(dates, today)} дн. · Всего {dates.length}</small></div>
-            {selected <= today && <IconButton icon={Check} label={dates.includes(selected) ? 'Снять отметку' : 'Отметить выполнение'}
-              aria-pressed={dates.includes(selected)} onClick={() => toggle(habit)}/>}
+        const selectedDone = dates.includes(selected);
+        const weeklyDone = days.filter(day => dates.includes(day)).length;
+        const series = streak(dates, today);
+        return <article className="card wb-habit" data-tone={index % 3} key={habit.id}>
+          <div className="wb-habit-head"><span className="wb-habit-icon"><Flame size={19}/></span><div className="wb-habit-title"><strong>{titleOf(habit)}</strong><small>Серия {series} дн. · Всего {dates.length}</small></div>
+            {selected <= today && <button className="wb-habit-check" type="button" aria-label={selectedDone ? 'Снять отметку' : 'Отметить выполнение'}
+              aria-pressed={selectedDone} onClick={() => toggle(habit)}><HabitRing value={selectedDone ? 100 : 0}><Check size={19}/></HabitRing></button>}
+          </div>
+          <div className="wb-habit-progress"><span>Прогресс за неделю</span><strong>{weeklyDone} / 7</strong></div>
+          <div className="wb-meter"><i style={{ '--wb-value': weeklyDone / 7 * 100 + '%' }}/></div>
+          <div className="wb-habit-days">{days.map(day => <button disabled={day > today} key={day} className={day === selected ? 'wb-day-active' : undefined}
+            aria-label={titleOf(habit) + ' · ' + dayLabel(day)} aria-pressed={dates.includes(day)} onClick={() => toggle(habit, day)}>
+            <HabitRing value={dates.includes(day) ? 100 : 0}>{dates.includes(day) ? <Check size={14}/> : Number(day.slice(-2))}</HabitRing>
+          </button>)}</div>
+          <div className="wb-habit-actions">
             <IconButton icon={Pencil} label={'Изменить: ' + titleOf(habit)} onClick={() => actions.habit(habit)}/>
             <IconButton icon={Trash2} label={'Удалить: ' + titleOf(habit)} onClick={() => actions.remove(keys.habits, habit)}/>
           </div>
-          <div className="habit-dots">{days.map(day => <button disabled={day > today} key={day}
-            aria-label={titleOf(habit) + ' · ' + dayLabel(day)} aria-pressed={dates.includes(day)} onClick={() => toggle(habit, day)}>
-            <span>{dates.includes(day) ? <Check size={14}/> : Number(day.slice(-2))}</span>
-          </button>)}</div>
         </article>;
       })}</div>
     </Section>
-    <Section title="Достижения" className="card">
-      <div className="medals">{[1, 5, 10].map((days, index) => {
+    <section className="card wb-heat" aria-label="Последние 12 недель">
+      <div className="wb-heat-heading"><div><span className="wb-eyebrow"><CalendarDays size={14}/> История</span><h2>Карта активности</h2></div>
+        <button className="secondary" aria-expanded={monthOpen} onClick={() => setMonthOpen(!monthOpen)}>Календарь</button></div>
+      <div className="wb-heatmap">{heatmap.map(day => <button key={day} disabled={day > today} type="button"
+        aria-label={dayLabel(day) + ' · выполнено ' + (counts[day] || 0)}
+        aria-pressed={selected === day} data-intensity={counts[day] ? Math.ceil(counts[day] / habits.length * 4) : 0}
+        title={dayLabel(day) + ' · ' + (counts[day] || 0)} onClick={() => setSelected(day)}/>)}</div>
+      <p className="wb-heat-foot">Последние 12 недель <span>Меньше <i/><i/><i/><i/> Больше</span></p>
+    </section>
+    {monthOpen && <Month selected={selected} onSelect={setSelected} marks={marks}/>}
+    <Section title="Достижения" className="wb-achievement">
+      <div className="wb-medals">{[1, 5, 10].map((days, index) => {
         const Icon = [Sparkles, Flame, Trophy][index];
-        return <div key={days} className={best >= days ? 'earned' : ''}><span><Icon size={24}/></span><strong>{days} {days === 1 ? 'день' : 'дней'}</strong>
+        return <div key={days} className="card" data-earned={best >= days}><span><Icon size={22}/></span><strong>{days} {days === 1 ? 'день' : 'дней'}</strong>
           <small>{best >= days ? 'Получено' : 'Впереди'}</small></div>;
       })}</div>
     </Section>
@@ -75,7 +120,7 @@ export function Habits({ habits, store, today, actions }) {
 export function Goals({ goals, actions }) {
   const completed = goals.filter(goal => Number(goal.target) > 0 && Number(goal.amount) >= Number(goal.target)).length;
   const savings = goals.filter(row => row.goalType !== 'personal');
-  return <div className="flow"><Heading title="Мои цели" subtitle="Личные цели и накопления" icon={Target}/>
+  return <div className="flow wb-screen wb-goals"><Heading title="Мои цели" subtitle="Личные цели и накопления" icon={Target}/>
     <div className="hero finance-hero ledger"><span className="ledger-mark"><Trophy size={96} strokeWidth={1}/></span><small>Всего накоплено</small>
       <strong>{money(savings.reduce((sum, goal) => sum + (Number(goal.amount) || 0), 0))}</strong>
       <p>{completed} из {goals.length} целей достигнуто</p></div>
@@ -131,7 +176,7 @@ export function Cycle({ store, today, actions }) {
       required('duration', 'Длительность менструации, дн.', 'number', { min: 1, max: 15 }),
     ], save: value => store.update(keys.cycleSettings, current => ({ ...current, ...value })) });
   }
-  return <div className="flow"><Heading title="Календарь цикла" subtitle="Журнал самочувствия" icon={Heart}/>
+  return <div className="flow wb-screen wb-cycle"><Heading title="Календарь цикла" subtitle="Журнал самочувствия" icon={Heart}/>
     <div className="hero cycle-hero"><span className="cycle-orbit"><Heart size={28}/></span><div><small>Ориентировочное начало</small><h2>{upcoming ? dayLabel(upcoming) : 'Добавьте период'}</h2>
       <button className="hero-link" onClick={editSettings}>Настройки цикла</button></div></div>
     <Month selected={selected} onSelect={setSelected} marks={marks}/>

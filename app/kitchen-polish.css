@@ -1,0 +1,87 @@
+.kitchen .k-hero {
+  padding: clamp(16px,4vw,27px);
+  border: 1px solid var(--hero-line);
+  border-radius: calc(var(--radius) + 6px);
+  color: var(--hero-text);
+  background: radial-gradient(ellipse at 92% -42%, var(--accent) -25%, transparent 58%),
+    linear-gradient(132deg,var(--panel-violet),var(--hero-solid) 52%,var(--panel-blue));
+  box-shadow: 0 15px 34px var(--shadow);
+}
+.kitchen .k-hero > p, .kitchen .k-hero .heading p { color: var(--hero-muted); font-size: .85rem; }
+.kitchen .k-hero .heading { padding-top: 0; }
+.kitchen .k-hero .heading .glyph { background: var(--accent-soft); border: 1px solid var(--hero-line); }
+.kitchen .k-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin-top: 15px; }
+.kitchen .k-stats button {
+  text-align: left; min-width: 0; min-height: 55px; border-radius: 12px; padding: 6px 8px;
+  border: 1px solid var(--line); background: var(--glass); color: var(--text);
+}
+.kitchen .k-stats button[aria-pressed="true"] { border-color: var(--hero-line); background: var(--raised); }
+.kitchen .k-stats button > span { display: flex; align-items: center; gap: 6px; }
+.kitchen .k-stats button svg { color: var(--accent); }
+.kitchen .k-stats button strong { font-size: clamp(.95rem, 3.8vw, 1.3rem); }
+.kitchen .k-stats button small { font-size: clamp(.64rem, 2.4vw, .77rem); overflow-wrap: anywhere; display: block; margin-top: 2px; }
+.kitchen .k-expiry {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--gold);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 12px; background: var(--glass);
+}
+.kitchen .k-expiry[aria-pressed="true"] { background: var(--raised); }
+.kitchen .k-expiry > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.kitchen .k-expiry strong { font-size: .88rem; }
+.kitchen .k-expiry small { font-size: .76rem; }
+.kitchen .k-filters { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); margin-bottom: 10px; }
+.kitchen .k-filters input, .kitchen .k-filters select { min-height: 44px; }
+.kitchen .k-stock-icon { width: 33px; height: 33px; border-radius: 11px; }
+.kitchen .k-stock-late { color: var(--gold); }
+.kitchen .k-catalog > p, .kitchen .k-empty > p { font-size: .83rem; color: var(--muted); line-height: 1.45; }
+.kitchen .k-products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; gap: 7px; }
+.kitchen .k-products button {
+  display: flex; align-items: center; gap: 7px; text-align: left; min-width: 0; min-height: 44px; padding: 8px;
+  font-size: .82rem; border: 1px solid var(--line); border-radius: 11px; background: var(--surface);
+}
+.kitchen .k-products button span { overflow-wrap: anywhere; }
+.kitchen .k-products button svg { color: var(--muted); }
+.kitchen .k-products button[data-in-stock="true"] svg { color: var(--mint); }
+.kitchen .k-more { margin-top: 10px; color: var(--accent); }
+.kitchen .k-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 20px 14px; }
+.kitchen .k-empty > p { max-width: 37ch; }
+.kitchen .k-empty .glyph { margin-bottom: 2px; }
+.kitchen .k-purchased .row-copy strong { text-decoration: line-through; color: var(--muted); }
+.kitchen .k-ready-filter[aria-pressed="true"] { color: var(--mint); background: var(--panel-green); }
+.kitchen .k-recipe-list { display: grid; gap: 7px; }
+.kitchen .k-recipe-list button {
+  min-height: 62px; display: grid; text-align: left; grid-template-columns: auto minmax(0,1fr) auto auto;
+  align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 15px; background: var(--glass);
+}
+.kitchen .k-recipe-list .glyph { width: 37px; height: 37px; border-radius: 12px; }
+.kitchen .k-recipe-copy { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.kitchen .k-recipe-copy strong { font-size: .88rem; }
+.kitchen .k-recipe-copy small { font-size: .75rem; }
+.kitchen .k-arrow { color: var(--muted); }
+.kitchen .k-chip { background: var(--raised); color: var(--muted); white-space: nowrap; padding: 4px 7px; border-radius: 9px; font-size: .68rem; }
+.kitchen .k-chip.is-ready { background: var(--panel-green); color: var(--mint); }
+.kitchen .k-recipe-sheet { display: grid; gap: 14px; }
+.kitchen .k-sheet-meta { display: flex; flex-wrap: wrap; gap: 7px; }
+.kitchen .k-sheet-meta span, .kitchen .k-servings > span { display: inline-flex; align-items: center; gap: 6px; }
+.kitchen .k-sheet-meta span { font-size: .8rem; color: var(--muted); background: var(--raised); padding: 6px 8px; border-radius: 10px; }
+.kitchen .k-servings { grid-template-columns: 1fr minmax(4rem, 6rem); align-items: center; }
+.kitchen .k-ingredients, .kitchen .k-steps { margin: 7px 0 0; padding: 0; list-style: none; }
+.kitchen .k-ingredients li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .88rem; }
+.kitchen .k-ingredients li strong { white-space: nowrap; }
+.kitchen .k-ingredients li small { display: block; color: var(--gold); margin-top: 2px; }
+.kitchen .k-steps { display: grid; gap: 8px; counter-reset: kitchen-step; }
+.kitchen .k-steps li { counter-increment: kitchen-step; display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 8px; font-size: .86rem; line-height: 1.5; }
+.kitchen .k-steps li::before { content: counter(kitchen-step); width: 24px; height: 24px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); border-radius: 7px; font-weight: 700; }
+.kitchen .k-send-shopping { margin-top: 6px; }
+.kitchen .k-notice { font-size: .84rem; color: var(--accent); margin-top: 7px; }
+.kitchen .k-plan-form { border-top: 1px solid var(--line); padding-top: 12px; }
+@media (min-width: 640px) {
+  .kitchen .k-products { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .kitchen .k-recipe-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 365px) {
+  .kitchen .k-stats button { padding-inline: 5px; }
+  .kitchen .k-stats button > span { gap: 3px; }
+  .kitchen .k-stats button svg { width: 12px; }
+  .kitchen .k-recipe-list button { gap: 5px; }
+  .kitchen .k-recipe-list .k-arrow { display: none; }
+}
