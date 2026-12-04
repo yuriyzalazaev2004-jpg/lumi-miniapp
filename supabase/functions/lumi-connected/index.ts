@@ -17,6 +17,7 @@ Deno.serve(async req=>{
     const r=await fetch(url+'/rest/v1/'+path,{...settings,headers,signal:AbortSignal.timeout(7000)});
     if(!r.ok){
       const err=await r.json().catch(()=>({}));
+      if(err.message==='invalid_cron_secret')throw new PublicError('Недостаточно прав.',403);
       const known:Record<string,string>={challenge_limit:'Достигнут лимит активных вызовов.',invalid_invite:'Код не найден или соревнование завершилось.',room_full:'В этом вызове уже 12 участников.'};
       if(Object.hasOwn(known,err.message))throw new PublicError(known[err.message],409);
       throw new Error('Database request failed: '+r.status);
@@ -33,8 +34,10 @@ Deno.serve(async req=>{
     if(!b||typeof b!=='object')throw new PublicError('Некорректный запрос.');
     if(b.action==='dispatch'){
       const secret=Deno.env.get('LUMI_CONNECTED_CRON_SECRET');
-      if(!secret||secret.length<32||!safeEqual(secret,req.headers.get('x-lumi-cron')))throw new PublicError('Недостаточно прав.',403);
-      const claimed=await rpc('lumi_timed_claim')||[];
+      const presented=req.headers.get('x-lumi-cron');
+      if(secret ? secret.length<32||!safeEqual(secret,presented) : !presented||!(/^[a-f0-9]{64}$/).test(presented))
+        throw new PublicError('Недостаточно прав.',403);
+      const claimed=(secret?await rpc('lumi_timed_claim'):await rpc('lumi_timed_claim_authorized',{p_secret:presented}))||[];
       await Promise.allSettled(claimed.map(async (job:Json)=>{
         let outcome='uncertain';
         try{
