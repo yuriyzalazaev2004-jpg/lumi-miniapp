@@ -47,8 +47,9 @@ function Trend({ points, from, to }) {
     const endY=y(point[key]);
     if(!index) return `M${point.x},${endY}`;
     const previous=markers[index-1], startY=y(previous[key]);
-    const gap=(point.x-previous.x)*.35;
-    return `C${previous.x+gap},${startY} ${point.x-gap},${endY} ${point.x},${endY}`;
+    const gap=Math.min(6,(point.x-previous.x)*.48);
+    const startX=point.x-gap;
+    return `L${startX},${startY} C${startX+gap*.45},${startY} ${point.x-gap*.45},${endY} ${point.x},${endY}`;
   }).join(' ');
   const selection = markers.find(point => point.date === active) || markers.at(-1);
   const axis = Array.from({length: 5}, (_, index) => high - index / 4 * (high - low));

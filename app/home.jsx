@@ -3,12 +3,14 @@ import { ArrowUpRight, CalendarDays, ChartNoAxesColumn, ChefHat, Clock3, Flame, 
 import { dayLabel, doneOn, kindOf, money, occurrence, repeats, shift, titleOf, total, when } from './model.js';
 import { Rows, Section } from './ui.jsx';
 import { Schedule, Week } from './planner.jsx';
+import { ProfileAvatar } from './profile-card.jsx';
 import KitchenArt from './kitchen-art.jsx';
 import './home-polish.css';
 
 const agendaTypes = new Set(['task','event','birthday','sport','subscription']);
 
-export default function Home({ user, items, habits, meals, today, navigate, actions, store }) {
+export default function Home({ user, profile, items, habits, meals, today, navigate, actions, store }) {
+  const name=profile?.name||user?.first_name||'';
   const [query,setQuery]=useState('');
   const needle=query.trim().toLocaleLowerCase('ru');
   const results=needle ? items.filter(row=>agendaTypes.has(kindOf(row))&&[titleOf(row),row.notes].some(v=>String(v||'').toLocaleLowerCase('ru').includes(needle))).sort(when).slice(0,7) : [];
@@ -29,9 +31,9 @@ export default function Home({ user, items, habits, meals, today, navigate, acti
   return <div className="flow home-screen home-premium">
     <header className="home-intro home-welcome">
       <div><p className="home-date">{dayLabel(today,{weekday:'long',day:'numeric',month:'long'})}</p>
-      <h1>Привет, {user?.first_name || 'друг'}</h1></div>
+      <h1>Привет, {name || 'друг'}</h1></div>
       <button className="avatar-chip" onClick={()=>navigate('profile')} aria-label="Открыть профиль">
-        {user?.first_name ? user.first_name.slice(0,1).toUpperCase() : <UserRound size={20}/>}
+        <ProfileAvatar profile={profile} name={name} size={20}/>
       </button>
     </header>
     <div className="home-search">

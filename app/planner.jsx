@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Cake, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Dumbbell, ListTodo, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowUpRight, Bell, Cake, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Dumbbell, ListTodo, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
 import { asDate, dayKey, dayLabel, doneOn, keys, kindOf, list, occurrence, repeats, shift, when } from './model.js';
 import { Add, Heading, IconButton, Tabs } from './ui.jsx';
+import { reminderOptions, timedReminderKey } from './timed-reminders.js';
 import './planner-polish.css';
 
 export function Month({ selected, onSelect, marks = {}, followNavigation = false }) {
@@ -151,7 +152,7 @@ function UpcomingTasks({ items, today, setSelected }) {
     </li>)}</ul>
   </section>;
 }
-export function Planner({ items, actions, today, selected, setSelected, store }) {
+export function Planner({ items, actions, today, selected, setSelected, store, navigate }) {
   const [view, setView] = useState('day');
   const marks = day => onDay(items, day).length ? 'Есть записи' : '';
   const period = view === 'week' ? 7 : 1;
@@ -181,6 +182,9 @@ export function Planner({ items, actions, today, selected, setSelected, store })
       {view === 'week' && <WeekOverview selected={selected} setSelected={setSelected} items={items}/>}
       {view === 'month' && <Month selected={selected} onSelect={setSelected} marks={marks} followNavigation/>}
     </section>
+    <button className="card planner-reminders" type="button" onClick={()=>navigate('profile')}>
+      <span className="glyph"><Bell size={18}/></span><span><strong>Напоминания</strong><small>{reminderOptions.find(([value])=>value===Number(store.read(timedReminderKey)))?.[1]||'Выберите время заранее'} · настройки в профиле</small></span><ChevronRight size={17}/>
+    </button>
     <Schedule items={items} selected={selected} actions={actions} store={store} showAdd={false}/>
     <UpcomingTasks items={items} today={today} setSelected={day => { setSelected(day); setView('day'); }}/>
   </div>;

@@ -5,6 +5,7 @@ import { AdvertisingPanel, RankingPanel } from './connected-panels.jsx';
 import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, streak, when } from './model.js';
 import { field, required } from './records.js';
 import { reminderOptions, timedReminderKey } from './timed-reminders.js';
+import ProfileCard from './profile-card.jsx';
 import AppearancePanel from './appearance-panel.jsx';
 import { Add, Dialog, Heading, Ring, Rows, Section, Tabs } from './ui.jsx';
 import './services-polish.css';
@@ -112,7 +113,7 @@ export function useReminders({ auth, tg, items, habits, settings, today, sync })
   }, [auth.status, encoded, habitSource, source, tg, today, sync]);
   return status;
 }
-export function Profile({ theme, changeTheme, style, changeStyle, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate }) {
+export function Profile({ profile, theme, changeTheme, style, changeStyle, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate }) {
   const verified = auth.status === 'verified';
   function editReminder() {
     actions.setEditor({ title: 'Telegram-напоминания', initial: { ...reminderSettings, daysBefore: String([0,1,3].includes(Number(reminderSettings.daysBefore))?reminderSettings.daysBefore:1), enabled: String(Boolean(reminderSettings.enabled)) },
@@ -127,9 +128,7 @@ export function Profile({ theme, changeTheme, style, changeStyle, auth, sync, re
   const levels=buildMilestones(items,habits,goals,today);
   const earned=levels.filter(level=>level.on).length;
   return <div className="flow profile-screen"><Heading title="Профиль" subtitle="Ваше пространство LUMI" icon={UserRound}/>
-    <section className="card profile-cover"><span className="avatar-chip">{auth.user?.first_name?.slice(0, 1) || <UserRound size={28}/>}</span><span>
-      <strong>{auth.user?.first_name || 'Гость'}</strong><small><ShieldCheck size={14}/>{verified ? 'Вход через Telegram подтверждён' : 'Данные на этом устройстве'}</small>
-    </span></section>
+    <ProfileCard {...{auth,profile,store}}/>
     <Section className="card progress-profile" title="Достижения" action={<button className="link" onClick={()=>navigate('stats')}>Аналитика <ChevronRight size={15}/></button>}>
       <div className="profile-progress-lead"><Award size={21}/><strong>{earned} из {levels.length}</strong><small>открыто</small></div>
       <Milestones levels={levels}/>
@@ -195,12 +194,16 @@ export function Activity({ items, habits, goals, today, navigate, initData }) {
   const count=period==='week'?7:30;
   const start=shift(today,-(count-1));
   const days=Array.from({length:count},(_,i)=>shift(start,i));
-  const activity=days.map(date=>{
+  const inspectDay=date=>{
     const tasks=items.filter(x=>kindOf(x)==='task'&&occurrence(x,date)===date);
     return {date,tasks:tasks.length,done:tasks.filter(row=>doneOn(row,date)).length,
       workouts:items.filter(row=>kindOf(row)==='sport'&&row.date===date).length,
       habits:habits.filter(row=>row.dates?.includes(date)).length};
-  }).map(row=>({...row,value:row.done+row.workouts+row.habits}));
+  };
+  const measure=row=>({...row,value:row.done+row.workouts+row.habits});
+  const activity=days.map(inspectDay).map(measure);
+  const recent=Array.from({length:84},(_,index)=>measure(inspectDay(shift(today,index-83))));
+  const maxRecent=Math.max(1,...recent.map(day=>day.value));
   const chosen=activity.find(x=>x.date===activeDay)||activity.at(-1);
   const sum=key=>activity.reduce((v,row)=>v+row[key],0);
   const done=sum('done'), tasks=sum('tasks'), maximum=Math.max(1,...activity.map(row=>row.value));
@@ -219,8 +222,19 @@ export function Activity({ items, habits, goals, today, navigate, initData }) {
       <div className="activity-inspect"><strong>{dayLabel(chosen.date)}</strong><small>{chosen.done} из {chosen.tasks} задач · {chosen.habits} отметок · {chosen.workouts} тренировок</small>
         <button className="link" onClick={()=>navigate('calendar',chosen.date)}>Открыть день <ChevronRight size={14}/></button></div>
     </Section>
+    <Section className="card wb-heat activity-heat" title="Карта активности">
+      <div className="wb-heatmap">{recent.map(({date,value})=><button type="button" key={date} data-intensity={value?Math.ceil(value/maxRecent*4):0}
+        aria-label={dayLabel(date)+' · '+value} aria-pressed={chosen.date===date} onClick={()=>{
+          if(date<start){setActiveDay(date);navigate('calendar',date);}else setActiveDay(date);
+        }}/>)}</div>
+      <p className="wb-heat-foot">Последние 12 недель <span>Меньше <i/><i/><i/><i/> Больше</span></p>
+    </Section>
     <div className="progress-stats">{counts.map(([label,value,Icon])=><div className="card" key={label}><Icon size={17}/><strong>{value}</strong><small>{label}</small></div>)}</div>
     <Section title="Достижения" className="card progress-profile"><Milestones levels={buildMilestones(items,habits,goals,today)}/></Section>
+    <Section title="Соревнования с друзьями" className="card friend-challenge" action={<span className="glyph"><Award size={19}/></span>}>
+      <strong>Недельный вызов</strong><p>Отдельный топ для друзей по приглашению. Баллы за выполненные задачи и отметки привычек.</p>
+      <small>Макет раздела. Приглашения и совместный счёт ещё не подключены.</small>
+    </Section>
     <RankingPanel initData={initData} personal={activity.slice(-7).reduce((total,day)=>total+day.done+day.habits,0)}/>
   </div>;
 }

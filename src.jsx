@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bell, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleCheck, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
+import { localProfileKey } from './app/profile-card.jsx';
 import { dueReminders, timedDismissedKey, timedReminderKey } from './app/timed-reminders.js';
 import { dayKey, dayLabel, keys, list } from './app/model.js';
 import { appearance, tones } from './app/appearance.js';
@@ -149,7 +150,8 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
   const meals = list(store.read(keys.meals));
   const reminderSettings = { ...defaultReminder, ...store.read(keys.reminders) };
   const reminderStatus = useReminders({ auth, tg, items, habits, settings: reminderSettings, today, sync });
-  const props = { user: auth.user, items, habits, goals, meals, today, selected, setSelected, navigate, actions, store };
+  const profile=store.read(localProfileKey);
+  const props = { user: auth.user, profile, items, habits, goals, meals, today, selected, setSelected, navigate, actions, store };
   let screen;
   switch (page) {
     case 'home': screen = <Home {...props}/>; break;
