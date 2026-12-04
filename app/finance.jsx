@@ -43,17 +43,23 @@ function Trend({ points, from, to }) {
   const xEnd = width - 58;
   const xAt = date => duration ? 5 + (xEnd - 5) * (elapsed(date) - elapsed(from)) / duration : (xEnd + 5) / 2;
   const markers = points.map(point => ({ ...point, x: xAt(point.date) }));
-  const path = key => markers.flatMap((point, index) => [
-    ...(index ? [point.x + ',' + y(markers[index - 1][key])] : []), point.x + ',' + y(point[key]),
-  ]).join(' ');
+  const path = key => markers.map((point,index) => {
+    const endY=y(point[key]);
+    if(!index) return `M${point.x},${endY}`;
+    const previous=markers[index-1], startY=y(previous[key]);
+    const gap=(point.x-previous.x)*.35;
+    return `C${previous.x+gap},${startY} ${point.x-gap},${endY} ${point.x},${endY}`;
+  }).join(' ');
   const selection = markers.find(point => point.date === active) || markers.at(-1);
   const axis = Array.from({length: 5}, (_, index) => high - index / 4 * (high - low));
-  const ticks = [...new Set(Array.from({ length: 4 }, (_, index) => dayKey(new Date(elapsed(from) + duration * index / 3))))];
+  const ticks = [...new Set(Array.from({ length: width > 520 ? 9 : 6 }, (_, index) => dayKey(new Date(elapsed(from) + duration * index / (width > 520 ? 8 : 5)))))];
 
   function inspect(event) {
     const matrix = event.currentTarget.getScreenCTM();
     if (!matrix) return;
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const pointer = event.currentTarget.ownerSVGElement.createSVGPoint();
+    pointer.x=event.clientX; pointer.y=event.clientY;
+    const point=pointer.matrixTransform(matrix.inverse());
     const nearest = markers.reduce((best, marker) => Math.abs(marker.x - point.x) < Math.abs(best.x - point.x) ? marker : best);
     setActive(nearest.date);
   }
@@ -74,11 +80,11 @@ function Trend({ points, from, to }) {
             <text x="-8" y={y(value)+3} textAnchor="end">{compact.format(value)}</text></g>)}
           {ticks.map((date, index) => {
             const x = xAt(date);
-            return <g key={date}><line x1={x} x2={x} y1="20" y2="146" stroke="var(--line)"/>
+            return <g key={date}><line x1={x} x2={x} y1="20" y2="146" stroke="var(--lumi-fin-grid,var(--line))"/>
               <text x={x} y="166" textAnchor={index === 0 && ticks.length > 1 ? 'start' : index === ticks.length - 1 && ticks.length > 1 ? 'end' : 'middle'}>{dayLabel(date, { day: 'numeric', month: 'numeric' })}</text></g>;
           })}
-          {visible.includes('income') && <polygon points={`${markers[0].x},${y(0)} ${path('income')} ${markers.at(-1).x},${y(0)}`} fill={`url(#${gradient})`}/>}
-          {enabled.map(([key, , color]) => <polyline key={key} points={path(key)}
+          {visible.includes('income') && <path d={`${path('income')} L${markers.at(-1).x},${y(0)} L${markers[0].x},${y(0)} Z`} fill={`url(#${gradient})`}/>}
+          {enabled.map(([key, , color]) => <path key={key} d={path(key)}
             fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round"/>)}
           <line x1={selection.x} x2={selection.x} y1="16" y2="146" stroke="var(--muted)" strokeDasharray="4 4"/>
           {enabled.map(([key, , color]) => <circle key={key} cx={selection.x} cy={y(selection[key])} r="4" fill={color} stroke="var(--surface)" strokeWidth="1.5"/>)}
@@ -182,11 +188,6 @@ export default function Finance({ items, goals, actions, navigate, today }) {
         : <small>{savings.length ? 'Укажите сумму, чтобы видеть прогресс' : 'Создайте первую финансовую цель'}</small>}
       </button>
     </div>
-    <div className="lf-shortcuts">
-      <button type="button" onClick={() => navigate('debts')}><span className="lf-icon lf-violet"><CircleDollarSign size={19}/></span><span><strong>Долги</strong><small>Открыто: {openDebts}</small></span><ChevronRight size={17}/></button>
-      <button type="button" onClick={() => navigate('subscriptions')}><span className="lf-icon lf-blue"><Clock3 size={19}/></span><span><strong>Платежи</strong><small>Записей: {payments}</small></span><ChevronRight size={17}/></button>
-    </div>
-
     <Section title="Движение денег" className="card lf-panel lf-chart">
       <div className="lf-period">
         <Tabs options={periodOptions} value={period} onChange={setPeriod} label="Период статистики"/>
@@ -195,7 +196,7 @@ export default function Finance({ items, goals, actions, navigate, today }) {
       {period === 'custom' && <div className="filters lf-date-inputs"><label>С<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
         <label>По<input type="date" value={end} onChange={e => setEnd(e.target.value)}/></label></div>}
       {!valid ? <p className="error" role="alert">Укажите начало и конец периода в правильном порядке.</p> : <>
-        <div className="lf-summary">
+        <div className="lf-summary" role="group" aria-label="Итого за период">
           <div><span className="lf-icon lf-green"><ArrowDownLeft size={17}/></span><div><small>Доходы</small><strong>{money(income(sliced))}</strong></div></div>
           <div><span className="lf-icon lf-violet"><ArrowUpRight size={17}/></span><div><small>Расходы</small><strong>{money(expense(sliced))}</strong></div></div>
         </div>
@@ -203,6 +204,11 @@ export default function Finance({ items, goals, actions, navigate, today }) {
           <div className="lf-blank"><Wallet size={26}/><Empty>За этот период операций нет</Empty><small>Добавьте доход или расход либо выберите другой период.</small></div>}
       </>}
     </Section>
+
+    <div className="lf-shortcuts">
+      <button type="button" onClick={() => navigate('debts')}><span className="lf-icon lf-violet"><CircleDollarSign size={19}/></span><span><strong>Долги</strong><small>Открыто: {openDebts}</small></span><ChevronRight size={17}/></button>
+      <button type="button" onClick={() => navigate('subscriptions')}><span className="lf-icon lf-blue"><Clock3 size={19}/></span><span><strong>Платежи</strong><small>Записей: {payments}</small></span><ChevronRight size={17}/></button>
+    </div>
 
     <Section title="Категории расходов" className="card lf-panel lf-breakdown">
       <Breakdown expenses={sliced.filter(row => kindOf(row) === 'expense')}/>

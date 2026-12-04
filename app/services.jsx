@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Award, Bell, Cake, ChartNoAxesColumn, ChefHat, CheckCheck, ChevronRight, Dumbbell, Flame, Grid2X2, HandCoins, Heart, Repeat2, Search, ShieldCheck, Target, UserRound } from 'lucide-react';
 import { adminApi } from '../lumi-admin.js';
+import { AdvertisingPanel, RankingPanel } from './connected-panels.jsx';
 import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, streak, when } from './model.js';
 import { field, required } from './records.js';
-import { Add, Heading, Ring, Rows, Section, Tabs } from './ui.jsx';
+import { reminderOptions, timedReminderKey } from './timed-reminders.js';
+import AppearancePanel from './appearance-panel.jsx';
+import { Add, Dialog, Heading, Ring, Rows, Section, Tabs } from './ui.jsx';
 import './services-polish.css';
 
 export const services = {
@@ -14,8 +17,8 @@ export const services = {
   subscriptions: ['Регулярные платежи', Repeat2, 'Подписки и счета'],
   debts: ['Долги', HandCoins, 'Суммы и погашения'],
   birthday: ['Дни рождения', Cake, 'Даты и поздравления'],
-  stats: ['Аналитика', ChartNoAxesColumn, 'Активность и выполненные задачи'],
-  cycle: ['Календарь цикла', Heart, 'История и прогноз'],
+  stats: ['Продуктивность', ChartNoAxesColumn, 'Активность и выполненные задачи'],
+  cycle: ['Женское здоровье', Heart, 'Цикл и самочувствие'],
 };
 const recordKinds = { sport: 'sport', birthday: 'birthday', debts: 'debt', subscriptions: 'subscription' };
 
@@ -109,13 +112,13 @@ export function useReminders({ auth, tg, items, habits, settings, today, sync })
   }, [auth.status, encoded, habitSource, source, tg, today, sync]);
   return status;
 }
-export function Profile({ theme, changeTheme, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate }) {
+export function Profile({ theme, changeTheme, style, changeStyle, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate }) {
   const verified = auth.status === 'verified';
   function editReminder() {
-    actions.setEditor({ title: 'Telegram-напоминания', initial: { ...reminderSettings, enabled: String(Boolean(reminderSettings.enabled)) },
+    actions.setEditor({ title: 'Telegram-напоминания', initial: { ...reminderSettings, daysBefore: String([0,1,3].includes(Number(reminderSettings.daysBefore))?reminderSettings.daysBefore:1), enabled: String(Boolean(reminderSettings.enabled)) },
       fields: [
         field('enabled', 'Уведомления', null, { options: [['false', 'Выключены'], ['true', 'Включены']] }),
-        required('time', 'Время', 'time'), required('daysBefore', 'За сколько дней напоминать', 'number', { min: 0, max: 30 }),
+        required('time', 'Время', 'time'), field('daysBefore', 'Когда напоминать', null, { options: [['0','В тот же день'],['1','За 1 день'],['3','За 3 дня']] }),
       ],
       save: value => {
         store.update(keys.reminders, current => ({ ...current, ...value, enabled: value.enabled === 'true' }));
@@ -131,10 +134,15 @@ export function Profile({ theme, changeTheme, auth, sync, reminderStatus, remind
       <div className="profile-progress-lead"><Award size={21}/><strong>{earned} из {levels.length}</strong><small>открыто</small></div>
       <Milestones levels={levels}/>
     </Section>
-    <Section className="card" title="Оформление"><Tabs options={[[ 'dark', 'Тёмная'], ['light', 'Светлая'], ['system', 'Системная']]}
-      value={theme} onChange={changeTheme} label="Тема оформления"/></Section>
+    <AppearancePanel {...{theme,changeTheme,style,changeStyle}}/>
+    <AdvertisingPanel initData={verified?tg?.initData:null}/>
     <Section title="Синхронизация" className="card"><p className="muted">{syncText(sync)}</p>{store.canImport() && <button className="secondary" onClick={onImport}>Перенести локальные записи</button>}</Section>
-    <Section title="Напоминания" className="card" action={<span className="glyph"><Bell size={18}/></span>}>
+    <Section title="Напоминания по времени" className="card timed-settings">
+      <label>Для записей с указанным временем<select aria-label="Напоминать заранее" value={Number(store.read(timedReminderKey))||0} onChange={event=>actions.attempt(()=>store.update(timedReminderKey,()=>Number(event.target.value)))}>
+        {reminderOptions.map(([minutes,label])=><option key={minutes} value={minutes}>{label}</option>)}</select></label>
+      <p className="muted">Появляются, пока LUMI открыта. Для Telegram ниже остаются отдельные напоминания по дням.</p>
+    </Section>
+    <Section title="Напоминания Telegram по дням" className="card"  action={<span className="glyph"><Bell size={18}/></span>}>
       <p className="muted">{verified ? `Уведомления ${reminderSettings.enabled ? 'включены' : 'выключены'}.` : 'Откройте LUMI из Telegram, чтобы настроить уведомления.'}</p>
       {verified && <div className="button-row"><button className="secondary" onClick={editReminder}>Настроить</button>
         {typeof tg?.requestWriteAccess === 'function' && <button className="secondary" onClick={() => actions.attempt(() => tg.requestWriteAccess())}>Разрешить сообщения</button>}</div>}
@@ -146,19 +154,32 @@ export function Profile({ theme, changeTheme, auth, sync, reminderStatus, remind
 function buildMilestones(items=[],habits=[],goals=[],today) {
   const hasTask=items.some(row=>kindOf(row)==='task'&&(row.done||row.completedDates?.length));
   const allHabitDates=habits.flatMap(row=>Array.isArray(row.dates)?row.dates:[]);
-  const bestHabit=Math.max(0,...habits.map(row=>streak(Array.isArray(row.dates)?row.dates:[],today)));
+  const bestHabit=habits.reduce((best,row)=>{
+    let count=0,last='';
+    for(const date of [...new Set(Array.isArray(row.dates)?row.dates:[])].sort()){
+      count=last&&shift(last,1)===date?count+1:1;
+      best=Math.max(best,count);last=date;
+    }
+    return best;
+  },0);
   return [
     {title:'Первый шаг',detail:'Выполнить задачу',on:hasTask,Icon:CheckCheck},
     {title:'Своя привычка',detail:'Сделать отметку',on:allHabitDates.length>0,Icon:Flame},
-    {title:'Пять дней',detail:'Удержать серию',on:bestHabit>=5,Icon:Award},
+    {title:'Пять дней',detail:'Отмечать одну привычку пять дней подряд',on:bestHabit>=5,Icon:Award},
     {title:'Цель достигнута',detail:'Завершить цель',on:goals.some(x=>Number(x.target)>0&&Number(x.amount)>=Number(x.target)),Icon:Target},
   ];
 }
 
 function Milestones({levels}) {
-  return <ul className="milestones">{levels.map(({title,detail,on,Icon})=><li key={title} className={on?'earned':''}>
-    <span className="milestone-icon"><Icon size={21}/></span><strong>{title}</strong><small>{on?'Открыто':detail}</small>
-  </li>)}</ul>;
+  const [active,setActive]=useState(null);
+  const badge=levels.find(level=>level.title===active);
+  const Medal=badge?.Icon;
+  return <><ul className="milestones">{levels.map(({title,detail,on,Icon},i)=><li key={title} className={on?'earned':''} data-medal={i}>
+    <button type="button" className="medal-button" onClick={()=>setActive(title)}><span className="milestone-icon"><Icon size={25}/></span>
+    <strong>{title}</strong><small>{on?'Открыто':detail}</small></button>
+  </li>)}</ul>{badge && <Dialog title={badge.title} close={()=>setActive(null)}>
+    <div className="medal-detail"><span className="milestone-icon"><Medal size={38}/></span><strong>{badge.on?'Значок открыт':'Значок ещё закрыт'}</strong>
+      <p>{badge.detail}</p></div></Dialog>}</>;
 }
 
 export function syncText(sync) {
@@ -168,7 +189,7 @@ export function syncText(sync) {
   }[sync];
 }
 
-export function Activity({ items, habits, goals, today }) {
+export function Activity({ items, habits, goals, today, navigate, initData }) {
   const [period, setPeriod] = useState('week');
   const [activeDay,setActiveDay]=useState(today);
   const count=period==='week'?7:30;
@@ -188,16 +209,18 @@ export function Activity({ items, habits, goals, today }) {
     ['Тренировок',sum('workouts'),Dumbbell],
     ['Целей достигнуто',goals.filter(goal=>Number(goal.target)>0&&Number(goal.amount)>=Number(goal.target)).length,Target],
   ];
-  return <div className="flow activity-screen"><Heading title="Аналитика" subtitle="Активность и цели" icon={ChartNoAxesColumn}/>
+  return <div className="flow activity-screen"><Heading title="Продуктивность" subtitle="Задачи, привычки и цели" icon={ChartNoAxesColumn}/>
     <Tabs options={[['week','Неделя'],['month','Месяц']]} value={period} onChange={setPeriod} label="Период активности"/>
     <div className="card habit-summary activity-summary"><div><small>Задачи за период</small><h2>{done} из {tasks}</h2><p className="muted">Учитываются и повторяющиеся задачи</p></div>
       <Ring value={tasks?Math.round(100*done/tasks):0} label="выполнено"/></div>
     <Section title="Активность по дням" className="card"><div className={'daily-activity '+period} role="group" aria-label="Выбрать день">{activity.map(({date,value},i)=>
       <button key={date} type="button" onClick={()=>setActiveDay(date)} aria-label={dayLabel(date)+' · '+value} aria-pressed={chosen.date===date}>
         <span><i style={{'--day-value':100*value/maximum+'%'}}/></span>{(period==='week'||i%7===0)&&<small>{date.slice(-2)}</small>}</button>)}</div>
-      <div className="activity-inspect"><strong>{dayLabel(chosen.date)}</strong><small>{chosen.done} задач · {chosen.habits} привычек · {chosen.workouts} тренировок</small></div>
+      <div className="activity-inspect"><strong>{dayLabel(chosen.date)}</strong><small>{chosen.done} из {chosen.tasks} задач · {chosen.habits} отметок · {chosen.workouts} тренировок</small>
+        <button className="link" onClick={()=>navigate('calendar',chosen.date)}>Открыть день <ChevronRight size={14}/></button></div>
     </Section>
     <div className="progress-stats">{counts.map(([label,value,Icon])=><div className="card" key={label}><Icon size={17}/><strong>{value}</strong><small>{label}</small></div>)}</div>
     <Section title="Достижения" className="card progress-profile"><Milestones levels={buildMilestones(items,habits,goals,today)}/></Section>
+    <RankingPanel initData={initData} personal={activity.slice(-7).reduce((total,day)=>total+day.done+day.habits,0)}/>
   </div>;
 }

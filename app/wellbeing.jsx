@@ -3,7 +3,7 @@ import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Flame, Heart,
 import { asDate, dayLabel, keys, list, money, shift, streak, titleOf } from './model.js';
 import { field, required } from './records.js';
 import { Month } from './planner.jsx';
-import { Add, Empty, Heading, IconButton, Rows, Section } from './ui.jsx';
+import { Add, Dialog, Empty, Heading, IconButton, Rows, Section, Tabs } from './ui.jsx';
 
 import './wellbeing-polish.css';
 
@@ -14,6 +14,7 @@ function HabitRing({ value, children, className = '' }) {
 }
 
 export function Habits({ habits, store, today, actions }) {
+  const [habitFilter,setHabitFilter]=useState('all');
   const [picked, setPicked] = useState(null);
   const selected = picked || today;
   const setSelected = setPicked;
@@ -74,7 +75,10 @@ export function Habits({ habits, store, today, actions }) {
     </section>
     <Section title={selected === today ? 'Привычки на сегодня' : 'Отметки · ' + dayLabel(selected)} action={<Add onClick={() => actions.habit()}/>}>
       {!habits.length && <div className="card"><Empty>Добавьте первую привычку и отмечайте её выполнение.</Empty></div>}
+      <Tabs options={[[ 'all','Все'],['open','Осталось'],['done','Отмечены']]} value={habitFilter} onChange={setHabitFilter} label="Фильтр привычек"/>
+      {habits.length>0 && !habits.some(h=>habitFilter==='all'||Boolean(h.dates?.includes(selected))===(habitFilter==='done')) && <div className="card"><Empty>В этой группе нет привычек.</Empty></div>}
       <div className="habit-list">{habits.map((habit, index) => {
+        if(habitFilter!=='all'&&Boolean(habit.dates?.includes(selected))!==(habitFilter==='done'))return null;
         const dates = habit.dates || [];
         const selectedDone = dates.includes(selected);
         const weeklyDone = days.filter(day => dates.includes(day)).length;
@@ -118,12 +122,14 @@ export function Habits({ habits, store, today, actions }) {
 }
 
 export function Goals({ goals, actions }) {
+  const [detailId,setDetailId]=useState(null);
+  const detail=goals.find(row=>row.id===detailId);
   const completed = goals.filter(goal => Number(goal.target) > 0 && Number(goal.amount) >= Number(goal.target)).length;
   const savings = goals.filter(row => row.goalType !== 'personal');
   return <div className="flow wb-screen wb-goals"><Heading title="Мои цели" subtitle="Личные цели и накопления" icon={Target}/>
     <div className="hero finance-hero ledger"><span className="ledger-mark"><Trophy size={96} strokeWidth={1}/></span><small>Всего накоплено</small>
       <strong>{money(savings.reduce((sum, goal) => sum + (Number(goal.amount) || 0), 0))}</strong>
-      <p>{completed} из {goals.length} целей достигнуто</p></div>
+      <p>{completed} из {goals.length} целей достигнуто</p><button className="primary goal-create" onClick={()=>actions.goal(null,'savings')}>Создать цель накоплений</button></div>
     {[[ 'personal', 'Личные цели'], ['savings', 'Накопления']].map(([type, title]) =>
       <Section key={type} title={title} action={<Add onClick={() => actions.goal(null, type)}/>}>
         {!goals.some(row => (row.goalType || 'savings') === type) && <div className="card"><Empty>Записей пока нет.</Empty></div>}
@@ -134,7 +140,7 @@ export function Goals({ goals, actions }) {
           return <article className="card goal-card" key={row.id}><div className="goal-top"><span className="glyph"><Icon size={19}/></span>
             <IconButton icon={Pencil} label={'Изменить: ' + titleOf(row)} onClick={() => actions.goal(row)}/>
             <IconButton icon={Trash2} label={'Удалить: ' + titleOf(row)} onClick={() => actions.remove(keys.goals, row)}/></div>
-            <h3>{titleOf(row)}</h3><small>{row.date ? dayLabel(row.date) : title}</small>
+            <h3><button className="goal-open" onClick={()=>setDetailId(row.id)}>{titleOf(row)} <ChevronRight size={14}/></button></h3><small>{row.date ? dayLabel(row.date) : title}</small>
             <div className="goal-values"><span><small>Достигнуто</small><strong>{value(row.amount)}</strong></span>
               <span><small>Цель</small><strong>{value(row.target)}</strong></span></div>
             <div className="progress-track"><i style={{ '--bar': Math.min(100, Math.max(0, percent)) + '%' }}/></div>
@@ -142,6 +148,13 @@ export function Goals({ goals, actions }) {
           </article>;
         })}</div>
       </Section>)}
+    {detail && <Dialog title={titleOf(detail)} close={()=>setDetailId(null)}>
+      <div className="goal-sheet"><div><small>Достигнуто</small><strong>{detail.goalType==='personal'?Number(detail.amount)||0:money(detail.amount)}</strong></div>
+        <div><small>Цель</small><strong>{detail.goalType==='personal'?Number(detail.target)||0:money(detail.target)}</strong></div></div>
+      {detail.date && <p>Плановая дата: {dayLabel(detail.date,{day:'numeric',month:'long',year:'numeric'})}</p>}
+      {detail.notes && <p>{detail.notes}</p>}
+      <button className="primary" onClick={()=>{setDetailId(null);actions.goal(detail);}}>Обновить прогресс</button>
+    </Dialog>}
   </div>;
 }
 
@@ -158,7 +171,7 @@ export function Cycle({ store, today, actions }) {
   const marks = {};
   if (upcoming) for (let index = 0; index < duration; index++) marks[shift(upcoming, index)] = 'Прогноз';
   for (const row of periods) {
-    const end = row.end || shift(row.start, duration - 1);
+    const end = row.end || row.start;
     for (let day = row.start, count = 0; day <= end && count < 370; day = shift(day, 1), count++) marks[day] = 'Менструация';
   }
   function periodEditor(row) {
@@ -176,11 +189,12 @@ export function Cycle({ store, today, actions }) {
       required('duration', 'Длительность менструации, дн.', 'number', { min: 1, max: 15 }),
     ], save: value => store.update(keys.cycleSettings, current => ({ ...current, ...value })) });
   }
-  return <div className="flow wb-screen wb-cycle"><Heading title="Календарь цикла" subtitle="Журнал самочувствия" icon={Heart}/>
+  return <div className="flow wb-screen wb-cycle"><Heading title="Женское здоровье" subtitle="Цикл и самочувствие" icon={Heart}/>
     <div className="hero cycle-hero"><span className="cycle-orbit"><Heart size={28}/></span><div><small>Ориентировочное начало</small><h2>{upcoming ? dayLabel(upcoming) : 'Добавьте период'}</h2>
       <button className="hero-link" onClick={editSettings}>Настройки цикла</button></div></div>
     <Month selected={selected} onSelect={setSelected} marks={marks}/>
-    <p className="muted">Точка — запись. Кольцо — прогноз по указанной длине цикла.</p>
+    <section className="card cycle-legend" aria-label="Обозначения календаря"><div><span className="cycle-mark"/> Записанные дни</div><div><span className="cycle-mark prediction"/> Прогноз</div>
+      <p>Прогноз приблизительный. Если указано только начало, в календаре отмечается один записанный день.</p></section>
     <Section title="Менструации" action={<Add onClick={() => periodEditor()}/>}>
       <Rows rows={periods.map(row => ({ ...row, title: dayLabel(row.start) }))} edit={periodEditor}
         remove={row => actions.remove(keys.periods, row)} detail={row => row.end ? 'До ' + dayLabel(row.end) : 'Дата окончания не указана'}/>

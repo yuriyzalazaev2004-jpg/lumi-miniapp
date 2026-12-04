@@ -58,7 +58,7 @@ function rowDetail(row) {
   if (row.notes) return row.notes;
   return kindOf(row) === 'sport' && (row.minutes || row.duration) ? (row.minutes || row.duration) + ' мин' : '';
 }
-export function Schedule({ items, actions, selected, store, showAdd = true }) {
+export function Schedule({ items, actions, selected, store, showAdd = true, title = 'Расписание' }) {
   const rows = onDay(items, selected);
   const tasks = rows.filter(row => kindOf(row) === 'task');
   const complete = tasks.filter(row => doneOn(row, selected)).length;
@@ -81,7 +81,7 @@ export function Schedule({ items, actions, selected, store, showAdd = true }) {
   const schedule = [...slots].sort(([first], [second]) => first ? second ? first.localeCompare(second) : 1 : -1);
   return <section className="lumi-schedule">
     <div className="section-head planner-section-head">
-      <div><h2>Расписание</h2>{tasks.length > 0 && <small>{complete} из {tasks.length} задач выполнено</small>}</div>
+      <div><h2>{title}</h2>{tasks.length > 0 && <small>{complete} из {tasks.length} задач выполнено</small>}</div>
       {showAdd && <div className="planner-quick-add">
         <Add onClick={() => actions.item('task', null, selected)}>Задача</Add>
         <button className="secondary" onClick={() => actions.item('event', null, selected)}><Plus size={17}/> Событие</button>

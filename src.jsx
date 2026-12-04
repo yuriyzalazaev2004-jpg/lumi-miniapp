@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleCheck, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
-import { dayKey, keys, list } from './app/model.js';
+import { Bell, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleCheck, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
+import { dueReminders, timedDismissedKey, timedReminderKey } from './app/timed-reminders.js';
+import { dayKey, dayLabel, keys, list } from './app/model.js';
+import { appearance, tones } from './app/appearance.js';
 import { openStorage, readLocal } from './app/storage.js';
 import { actions as recordActions, categories } from './app/records.js';
 import { Dialog, Editor, IconButton } from './app/ui.jsx';
@@ -13,12 +15,14 @@ import { Cycle, Goals, Habits } from './app/wellbeing.jsx';
 import { Activity, defaultReminder, Directory, Journal, Profile, services, syncText, useReminders } from './app/services.jsx';
 import './app.css';
 import './lumi-shell.css';
+import './reference-pass.css';
 
 const AUTH = 'https://umdoukuwhnzdywytcmun.supabase.co/functions/v1/telegram-auth';
 const NAV = [['home', 'Главная', House], ['calendar', 'Мой день', CalendarDays], ['finance', 'Финансы', Wallet],
   ['services', 'Сервисы', Grid2X2], ['profile', 'Профиль', UserRound]];
 
 function useTheme(tg) {
+  const [style,setStyle]=useState(()=>appearance(readLocal('lumi-appearance')));
   const [theme, setTheme] = useState(() => readLocal('lumi-theme', 'system'));
   const [system, setSystem] = useState(() => tg?.colorScheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   const resolved = theme === 'system' ? system : theme === 'light' ? 'light' : 'dark';
@@ -32,24 +36,35 @@ function useTheme(tg) {
   useEffect(() => {
     document.documentElement.dataset.theme = resolved;
     document.documentElement.style.colorScheme = resolved;
+    const root=document.documentElement;
+    root.dataset.palette=style.palette;
+    const colorIndex=resolved==='light'?3:1;
+    root.style.setProperty('--lumi-accent',tones[style.primary][colorIndex]);
+    root.style.setProperty('--lumi-solid',tones[style.primary][2]);
+    root.style.setProperty('--lumi-secondary',tones[style.secondary][colorIndex]);
     const color = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
     for (const method of ['setHeaderColor', 'setBackgroundColor', 'setBottomBarColor']) {
       try { tg?.[method]?.(color); } catch { /* Older Telegram versions. */ }
     }
-  }, [resolved, tg]);
+  }, [resolved, style, tg]);
   const change = value => {
     try { localStorage.setItem('lumi-theme', JSON.stringify(value)); } catch { /* Theme is still applied in RAM. */ }
     setTheme(value);
   };
-  return [theme, resolved, change];
+  function changeStyle(next) {
+    const clean=appearance(next);
+    try { localStorage.setItem('lumi-appearance',JSON.stringify(clean)); } catch { /* Local preference is optional. */ }
+    setStyle(clean);
+  }
+  return [theme, resolved, change, style, changeStyle];
 }
 
 function Root() {
   const tg = window.Telegram?.WebApp;
   const [auth, setAuth] = useState(() => ({ status: tg?.initData ? 'checking' : 'local' }));
   const [retry, setRetry] = useState(0);
-  const [theme, resolved, changeTheme] = useTheme(tg);
+  const [theme, resolved, changeTheme, style, changeStyle] = useTheme(tg);
   useEffect(() => {
     tg?.ready?.();
     tg?.expand?.();
@@ -78,16 +93,18 @@ function Root() {
         setAuth({ status: 'checking' }); setRetry(value => value + 1);
       }}>Повторить</button>}</div>
   </div>;
-  return <App key={auth.user?.id || 'guest'} {...{ auth, tg, theme, resolved, changeTheme }}/>;
+  return <App key={auth.user?.id || 'guest'} {...{ auth, tg, theme, resolved, changeTheme, style, changeStyle }}/>;
 }
 
-function App({ auth, tg, theme, resolved, changeTheme }) {
+function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
   const owner = auth.user?.id ? String(auth.user.id) : 'guest';
   const store = useMemo(() => openStorage(owner), [owner]);
   const [sync, setSync] = useState(owner === 'guest' ? 'local' : 'loading');
   const [, refresh] = useState(0);
   const [page, setPage] = useState('home');
-  const [today, setToday] = useState(dayKey);
+  const [kitchenMode,setKitchenMode]=useState('fridge');
+  const [now,setNow]=useState(()=>new Date());
+  const today=dayKey(now);
   const [selected, setSelected] = useState(dayKey);
   const [quickAdd, setQuickAdd] = useState(false);
   const [editor, setEditor] = useState(null);
@@ -100,12 +117,15 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
     if (auth.status === 'verified' && tg?.initData) return store.connect(tg.initData, setSync);
   }, [auth.status, store, tg]);
   useEffect(() => {
-    const clock = setInterval(() => setToday(dayKey()), 30000);
-    return () => clearInterval(clock);
+    const tick=()=>setNow(new Date());
+    const clock=setInterval(tick,12000);
+    document.addEventListener('visibilitychange',tick);
+    return ()=>{clearInterval(clock);document.removeEventListener('visibilitychange',tick);};
   }, []);
 
   function navigate(next, day) {
     if (page !== next) { try { tg?.HapticFeedback?.selectionChanged?.(); } catch { /* Optional Telegram capability. */ } }
+    if(next==='kitchen') setKitchenMode(day||'fridge');
     if (next === 'calendar' && (day || page === 'home')) setSelected(day || today);
     setPage(next);
     window.scrollTo(0, 0);
@@ -122,6 +142,9 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
 
   const items = list(store.read(keys.items));
   const habits = list(store.read(keys.habits));
+  const pendingReminders=dueReminders(items,now,Number(store.read(timedReminderKey))||0,store.read(timedDismissedKey)||{});
+  const timed=pendingReminders[0];
+  const dismissTimed=()=>store.update(timedDismissedKey,current=>Object.fromEntries([...Object.entries(current||{}).slice(-99),[timed.key,true]]));
   const goals = list(store.read(keys.goals));
   const meals = list(store.read(keys.meals));
   const reminderSettings = { ...defaultReminder, ...store.read(keys.reminders) };
@@ -133,12 +156,12 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
     case 'calendar': screen = <Planner {...props}/>; break;
     case 'finance': screen = <Finance {...props}/>; break;
     case 'services': screen = <Directory navigate={navigate}/>; break;
-    case 'kitchen': screen = <Kitchen {...props}/>; break;
+    case 'kitchen': screen = <Kitchen {...props} kitchenMode={kitchenMode}/>; break;
     case 'habits': screen = <Habits {...props}/>; break;
     case 'goals': screen = <Goals {...props}/>; break;
-    case 'stats': screen = <Activity {...props}/>; break;
+    case 'stats': screen = <Activity {...props} initData={auth.status==='verified'?tg?.initData:null}/>; break;
     case 'cycle': screen = <Cycle {...props}/>; break;
-    case 'profile': screen = <Profile {...props} {...{ theme, changeTheme, auth, sync, reminderSettings, reminderStatus, tg }} onImport={() => setImportOpen(true)}/>; break;
+    case 'profile': screen = <Profile {...props} {...{ theme, changeTheme, style, changeStyle, auth, sync, reminderSettings, reminderStatus, tg }} onImport={() => setImportOpen(true)}/>; break;
     default: screen = <Journal key={page} {...props} page={page}/>;
   }
   return <div className="shell">
@@ -151,6 +174,7 @@ function App({ auth, tg, theme, resolved, changeTheme }) {
         <IconButton icon={resolved === 'dark' ? Sun : Moon} label="Переключить тему" onClick={() => changeTheme(resolved === 'dark' ? 'light' : 'dark')}/>
       </div>
     </header>
+    {timed && <aside className="card timed-nudge" aria-label="Напоминание" role="status"><Bell size={20}/><span><strong>{timed.title}</strong><small>{dayLabel(timed.date)} · {timed.time}</small></span><button className="secondary" onClick={dismissTimed}>Закрыть</button></aside>}
     <main key={page} tabIndex={-1} data-page={page} id="main" aria-busy={sync === 'loading' || undefined}>{screen}</main>
     <nav className="bottom-nav" aria-label="Главная навигация">{NAV.map(([key, label, Icon]) => {
       const active = page === key || key === 'services' && services[page];

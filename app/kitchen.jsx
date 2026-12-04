@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, BookOpen, CalendarDays, Check, ChefHat, ChevronRight, Clock3, Package, Refrigerator, ShoppingBasket, Users } from 'lucide-react';
+import KitchenArt from './kitchen-art.jsx';
+import { mealOrder, mealRanking, portionEnergy } from './food-guide.js';
 import { FOOD_NUTRITION, RUSSIAN_RECIPES } from '../recipes-ru.js';
 import { dayLabel, keys, kindOf, list, shift, titleOf, uid, when } from './model.js';
 import { field, required } from './records.js';
@@ -8,7 +10,7 @@ import './kitchen-polish.css';
 
 const modes = [['fridge', 'Холодильник'], ['shopping', 'Покупки'], ['recipes', 'Рецепты'], ['plan', 'Меню']];
 const icons = { fridge: Refrigerator, shopping: ShoppingBasket, recipes: BookOpen, plan: CalendarDays };
-const mealTypes = [...new Set(RUSSIAN_RECIPES.map(recipe => recipe.meal))];
+const mealTypes = mealOrder;
 const amountLabel = (n, labels) => n + ' ' + labels[(n % 100 > 10 && n % 100 < 20) ? 2 : n % 10 === 1 ? 0 : [2,3,4].includes(n % 10) ? 1 : 2];
 const categories = {
   'Овощи и зелень': 'Картофель|Огурцы|Помидоры|Морковь|Свёкла|Лук|Чеснок|Капуста|Тыква|Брокколи|Болгарский перец|Укроп|Петрушка|Кабачки|Баклажаны|Шпинат|Сельдерей',
@@ -29,10 +31,11 @@ const unit = field('unit', 'Единица', null, { options: units });
 const foodDetail = row => [row.quantity !== undefined && row.quantity !== '' ? `${row.quantity} ${row.unit || ''}` : '',
   row.expiry ? 'Годен до ' + dayLabel(row.expiry) : '', row.category].filter(Boolean).join(' · ');
 
-export default function Kitchen({ store, items, actions, today }) {
-  const [mode, setMode] = useState('fridge');
+export default function Kitchen({ store, items, actions, today, kitchenMode }) {
+  const [mode, setMode] = useState(()=>modes.some(([key])=>key===kitchenMode)?kitchenMode:'fridge');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [goal,setGoal]=useState('all');
   const [meal, setMeal] = useState('');
   const [opened, setOpened] = useState(null);
   const [servings, setServings] = useState(1);
@@ -68,7 +71,7 @@ export default function Kitchen({ store, items, actions, today }) {
   const expiring = fridge.filter(row => row.expiry && row.expiry <= shift(today, 3));
   const expiryLabel = row => !row.expiry ? '' : row.expiry < today ? 'Просрочен' : row.expiry === today ? 'Годен до сегодня' : '';
   const ranked = RUSSIAN_RECIPES.filter(recipe => match(recipe.name) && (!meal || recipe.meal === meal))
-    .map(recipe => ({ recipe, missing: missingParts(recipe).length }))
+    .map(recipe => ({ recipe, missing: missingParts(recipe).length, energy:portionEnergy(recipe,FOOD_NUTRITION) }))
     .filter(row => !onlyReady || row.missing === 0)
     .sort((a, b) => a.missing - b.missing || a.recipe.minutes - b.recipe.minutes);
   const shownStock = (onlyExpiring ? expiring : fridge).filter(row => match(titleOf(row)) && (!category || row.category === category))
@@ -135,15 +138,12 @@ export default function Kitchen({ store, items, actions, today }) {
   return <div className="flow kitchen">
     <div className="k-hero"><Heading title="Моя кухня" subtitle="Дом и быт" icon={ChefHat}/>
       <p>Что есть дома, что купить и что приготовить.</p>
-      <div className="k-stats">{[['fridge', fridge.length, 'В запасах'], ['shopping', pending.length, 'Докупить'],
-        ['recipes', RUSSIAN_RECIPES.length, 'Рецептов'], ['plan', upcoming.length, 'В меню']].map(([key, count, label]) => {
-        const Icon = icons[key];
-        return <button key={key} type="button" aria-pressed={mode === key} onClick={() => choose(key)}>
-          <span><Icon size={16}/><strong>{count}</strong></span><small>{label}</small>
-        </button>;
-      })}</div>
+      <div className="k-stats" role="group" aria-label="Раздел кухни">{[['fridge', fridge.length, 'Холодильник', 'В запасах'], ['shopping', pending.length, 'Список покупок', 'Докупить'],
+        ['recipes', RUSSIAN_RECIPES.length, 'Рецепты', 'В каталоге'], ['plan', upcoming.length, 'Меню', 'Запланировано']].map(([key,count,label,caption]) =>
+        <button key={key} type="button" aria-label={label} aria-pressed={mode===key} onClick={()=>choose(key)}>
+          <KitchenArt kind={key}/><span><strong>{label}</strong><small>{caption}: {count}</small></span><ChevronRight size={16}/>
+        </button>)}</div>
     </div>
-    <Tabs options={modes} value={mode} onChange={choose} label="Раздел кухни"/>
     {mode === 'fridge' && <>
       {(expiring.length > 0 || onlyExpiring) && <button className="k-expiry" type="button" aria-pressed={onlyExpiring} onClick={() => {
         setOnlyExpiring(!onlyExpiring); setQuery(''); setCategory('');
@@ -183,15 +183,25 @@ export default function Kitchen({ store, items, actions, today }) {
       <div className="filters k-filters"><label>Поиск рецептов<input type="search" placeholder="Название блюда" value={query} onChange={event => setQuery(event.target.value)}/></label>
         <label>Приём пищи<select value={meal} onChange={event => setMeal(event.target.value)}><option value="">Любой</option>
           {mealTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
+      <Section title="Подбор по цели" className="card k-nutrition">
+        <Tabs options={[[ 'all','Все'],['lighter','Снижение'],['maintain','Поддержание'],['heartier','Набор']]} value={goal} onChange={setGoal} label="Цель питания"/>
+        <p>{{all:'Выберите цель, чтобы изменить порядок блюд внутри каждого приёма пищи.', lighter:'Сначала блюда с меньшей калорийностью на порцию.', maintain:'Сначала блюда со средней калорийностью для этого приёма пищи.', heartier:'Сначала более калорийные блюда на порцию.'}[goal]}</p>
+        <small>Калорийность приблизительная. Это сортировка рецептов, не норма калорий и не диета.</small>
+      </Section>
       <Section title="Что приготовить" className="k-recipes" action={<button className="secondary k-ready-filter" type="button"
         aria-pressed={onlyReady} onClick={() => setOnlyReady(!onlyReady)}><Check size={15}/>Всё есть</button>}>
         {!ranked.length ? empty(BookOpen, 'Нет подходящих рецептов', onlyReady
           ? 'Отключите фильтр «Всё есть», чтобы увидеть блюда с недостающими ингредиентами.' : 'Попробуйте другой запрос или приём пищи.')
-          : <div className="k-recipe-list">{ranked.map(({ recipe, missing }) => <button key={recipe.name} type="button" onClick={() => {
-            setServings(recipe.servings); setOpened(recipe); setNotice(''); setDate(today);
-          }}><span className="glyph"><ChefHat size={20}/></span><span className="k-recipe-copy"><strong>{recipe.name}</strong>
-            <small>{recipe.meal} · {recipe.minutes} мин</small></span><span className={'k-chip' + (missing ? '' : ' is-ready')}>
-            {missing ? 'Докупить: ' + missing : 'Всё есть'}</span><ChevronRight size={16} className="k-arrow"/></button>)}</div>}
+          : mealTypes.filter(type=>!meal||type===meal).map(type=>{
+            const rows=mealRanking(ranked.filter(row=>row.recipe.meal===type),goal);
+            return rows.length>0&&<section key={type} className="k-meal-group" aria-label={type}>
+              <header><KitchenArt kind={type}/><h3>{type}</h3><span>{rows.length}</span></header>
+              <div className="k-recipe-list">{rows.map(({recipe,missing,energy})=><button key={recipe.name} type="button" onClick={()=>{
+                setServings(recipe.servings);setOpened(recipe);setNotice('');setDate(today);
+              }}><span className="k-recipe-copy"><strong>{recipe.name}</strong>
+                <small>{recipe.minutes} мин{energy!==null?` · ≈ ${energy} ккал / порция`:''}</small></span><span className={'k-chip'+(missing?'':' is-ready')}>{missing?'Докупить: '+missing:'Всё есть'}</span><ChevronRight size={16} className="k-arrow"/></button>)}</div>
+            </section>;
+          })}
       </Section>
     </>}
     {mode === 'plan' && <>
@@ -202,6 +212,7 @@ export default function Kitchen({ store, items, actions, today }) {
     </>}
     {opened && <Dialog title={opened.name} close={() => setOpened(null)}>
       <div className="k-recipe-sheet">
+        <KitchenArt kind={opened.meal}/>
         <div className="k-sheet-meta"><span><Clock3 size={15}/> {opened.minutes} мин</span><span><ChefHat size={15}/> {opened.meal}</span></div>
         <label className="k-servings"><span><Users size={17}/> Порций</span>
           <input type="number" min="1" max="30" value={servings} onChange={event => setServings(Math.max(1, Math.min(30, Math.floor(Number(event.target.value)) || 1)))}/></label>
