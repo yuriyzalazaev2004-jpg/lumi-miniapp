@@ -30,7 +30,7 @@ async function makeAvatar(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export default function ProfileCard({ auth, profile, store }) {
+export default function ProfileCard({ auth, profile, cloudProfile }) {
   const name=profile?.name||auth.user?.first_name||'';
   const [draft,setDraft]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -45,24 +45,24 @@ export default function ProfileCard({ auth, profile, store }) {
     } catch(error) {setNote(error.message);}
     finally{setBusy(false);}
   }
-  function save(event) {
-    event.preventDefault();setNote('');
+  async function save(event) {
+    event.preventDefault();setNote('');setBusy(true);
     try {
       const name=Array.from(draft.name.trim().replace(/\s+/g,' ')).slice(0,40).join('');
-      store.update(localProfileKey,()=>({name,photo:ownAvatar(draft.photo)?draft.photo:''}));
+      await cloudProfile.save({name,photo:ownAvatar(draft.photo)?draft.photo:''});
       setDraft(null);
-    } catch {setNote('Профиль не удалось сохранить на этом устройстве.');}
+    } catch(err) {setNote(err.message||'Профиль не удалось сохранить.');} finally {setBusy(false);}
   }
   return <><section className="card profile-cover"><span className="avatar-chip"><ProfileAvatar profile={profile} name={name} size={28}/></span><span>
-    <strong>{name||'Гость'}</strong><small><ShieldCheck size={14}/>{auth.status==='verified'?'Вход через Telegram подтверждён':'Данные на этом устройстве'}</small>
-  </span><button type="button" className="icon-button profile-edit" aria-label="Изменить профиль" onClick={()=>{setNote('');setDraft({name:profile?.name||'',photo:profile?.photo||''});}}><Pencil size={18}/></button></section>
+    <strong>{name||'Гость'}</strong><small><ShieldCheck size={14}/>{auth.status==='verified'?'Вход через Telegram подтверждён':'Данные на этом устройстве'}</small>{cloudProfile.status==='error'&&<small>Не удалось загрузить облачный профиль.</small>}
+  </span><button disabled={cloudProfile.status==='loading'} type="button" className="icon-button profile-edit" aria-label="Изменить профиль" onClick={()=>{setNote('');setDraft({name:profile?.name||'',photo:profile?.photo||''});}}><Pencil size={18}/></button></section>
   {draft && <Dialog title="Изменить профиль" close={()=>{if(!busy)setDraft(null);}}>
     <form className="form" onSubmit={save}>
       <div className="profile-edit-preview"><span className="avatar-chip"><ProfileAvatar profile={draft} name={draft.name||auth.user?.first_name} size={28}/></span></div>
       <label>Имя<input value={draft.name} maxLength={40} placeholder={auth.user?.first_name||'Как к вам обращаться'} onChange={event=>setDraft({...draft,name:event.target.value})}/></label>
       <label><Camera size={16}/> Загрузить фото<input aria-label="Загрузить фото" disabled={busy} type="file" accept="image/jpeg,image/png,image/webp" onChange={pick}/></label>
       {draft.photo && <button type="button" className="secondary" disabled={busy} onClick={()=>setDraft({...draft,photo:''})}>Убрать фото</button>}
-      <p className="muted">Имя и фото сохраняются на этом устройстве. В рейтинг не отправляются.</p>
+      <p className="muted">{auth.status==='verified'?'Имя и фото привязаны к вашему аккаунту Telegram. В рейтинг они не отправляются.':'В режиме гостя имя и фото сохраняются только на этом устройстве.'}</p>
       {note && <p className="error" role="status">{note}</p>}
       <button type="submit" className="primary" disabled={busy}>Сохранить профиль</button>
     </form>

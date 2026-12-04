@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bell, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleCheck, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
+import { useCloudProfile, useTimedTelegram } from './app/connected-extras.jsx';
 import { localProfileKey } from './app/profile-card.jsx';
 import { dueReminders, timedDismissedKey, timedReminderKey } from './app/timed-reminders.js';
 import { dayKey, dayLabel, keys, list } from './app/model.js';
@@ -145,13 +146,16 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
 
   const items = list(store.read(keys.items));
   const habits = list(store.read(keys.habits));
-  const pendingReminders=dueReminders(items,now,Number(store.read(timedReminderKey))||0,store.read(timedDismissedKey)||{});
-  const timed=pendingReminders[0];
+  const initData=auth.status==='verified'?tg?.initData:null;
+  const goals=list(store.read(keys.goals));
+  const meals=list(store.read(keys.meals));
+  const reminderSettings={...defaultReminder,...store.read(keys.reminders)};
+  const reminderStatus=useReminders({auth,tg,items,habits,settings:reminderSettings,today,sync});
+  const timedStatus=useTimedTelegram({initData,sync,items,settings:reminderSettings,today});
+  const cloudProfile=useCloudProfile(initData,store);
+  const timing=Number(reminderSettings.timedOffset ?? store.read(timedReminderKey))||0;
+  const timed=dueReminders(items,now,timing,store.read(timedDismissedKey)||{})[0];
   const dismissTimed=()=>store.update(timedDismissedKey,current=>Object.fromEntries([...Object.entries(current||{}).slice(-99),[timed.key,true]]));
-  const goals = list(store.read(keys.goals));
-  const meals = list(store.read(keys.meals));
-  const reminderSettings = { ...defaultReminder, ...store.read(keys.reminders) };
-  const reminderStatus = useReminders({ auth, tg, items, habits, settings: reminderSettings, today, sync });
   const profile=store.read(localProfileKey);
   const props = { user: auth.user, profile, items, habits, goals, meals, today, selected, setSelected, navigate, actions, store };
   let screen;
@@ -165,7 +169,7 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
     case 'goals': screen = <Goals {...props}/>; break;
     case 'stats': screen = <Activity {...props} initData={auth.status==='verified'?tg?.initData:null}/>; break;
     case 'cycle': screen = <Cycle {...props}/>; break;
-    case 'profile': screen = <Profile {...props} {...{ theme, changeTheme, style, changeStyle, auth, sync, reminderSettings, reminderStatus, tg }} onImport={() => setImportOpen(true)}/>; break;
+    case 'profile': screen = <Profile {...props} {...{ theme, changeTheme, style, changeStyle, auth, sync, reminderSettings, reminderStatus, tg, initData, timedStatus, cloudProfile }} onImport={() => setImportOpen(true)}/>; break;
     default: screen = <Journal key={page} {...props} page={page}/>;
   }
   return <div className="shell">

@@ -4,7 +4,7 @@ import { adminApi } from '../lumi-admin.js';
 import { AdvertisingPanel, RankingPanel } from './connected-panels.jsx';
 import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, streak, when } from './model.js';
 import { field, required } from './records.js';
-import { reminderOptions, timedReminderKey } from './timed-reminders.js';
+import { FriendsChallenges, TimedPreferences } from './connected-extras.jsx';
 import ProfileCard from './profile-card.jsx';
 import AppearancePanel from './appearance-panel.jsx';
 import { Add, Dialog, Heading, Ring, Rows, Section, Tabs } from './ui.jsx';
@@ -113,7 +113,7 @@ export function useReminders({ auth, tg, items, habits, settings, today, sync })
   }, [auth.status, encoded, habitSource, source, tg, today, sync]);
   return status;
 }
-export function Profile({ profile, theme, changeTheme, style, changeStyle, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate }) {
+export function Profile({ profile, theme, changeTheme, style, changeStyle, auth, sync, reminderStatus, reminderSettings, actions, store, tg, onImport, habits, goals, items, today, navigate, initData, timedStatus, cloudProfile }) {
   const verified = auth.status === 'verified';
   function editReminder() {
     actions.setEditor({ title: 'Telegram-напоминания', initial: { ...reminderSettings, daysBefore: String([0,1,3].includes(Number(reminderSettings.daysBefore))?reminderSettings.daysBefore:1), enabled: String(Boolean(reminderSettings.enabled)) },
@@ -128,7 +128,7 @@ export function Profile({ profile, theme, changeTheme, style, changeStyle, auth,
   const levels=buildMilestones(items,habits,goals,today);
   const earned=levels.filter(level=>level.on).length;
   return <div className="flow profile-screen"><Heading title="Профиль" subtitle="Ваше пространство LUMI" icon={UserRound}/>
-    <ProfileCard {...{auth,profile,store}}/>
+    <ProfileCard {...{auth,profile,cloudProfile}}/>
     <Section className="card progress-profile" title="Достижения" action={<button className="link" onClick={()=>navigate('stats')}>Аналитика <ChevronRight size={15}/></button>}>
       <div className="profile-progress-lead"><Award size={21}/><strong>{earned} из {levels.length}</strong><small>открыто</small></div>
       <Milestones levels={levels}/>
@@ -136,11 +136,7 @@ export function Profile({ profile, theme, changeTheme, style, changeStyle, auth,
     <AppearancePanel {...{theme,changeTheme,style,changeStyle}}/>
     <AdvertisingPanel initData={verified?tg?.initData:null}/>
     <Section title="Синхронизация" className="card"><p className="muted">{syncText(sync)}</p>{store.canImport() && <button className="secondary" onClick={onImport}>Перенести локальные записи</button>}</Section>
-    <Section title="Напоминания по времени" className="card timed-settings">
-      <label>Для записей с указанным временем<select aria-label="Напоминать заранее" value={Number(store.read(timedReminderKey))||0} onChange={event=>actions.attempt(()=>store.update(timedReminderKey,()=>Number(event.target.value)))}>
-        {reminderOptions.map(([minutes,label])=><option key={minutes} value={minutes}>{label}</option>)}</select></label>
-      <p className="muted">Появляются, пока LUMI открыта. Для Telegram ниже остаются отдельные напоминания по дням.</p>
-    </Section>
+    <TimedPreferences {...{initData,tg,sync,store,actions,settings:reminderSettings,status:timedStatus}}/>
     <Section title="Напоминания Telegram по дням" className="card"  action={<span className="glyph"><Bell size={18}/></span>}>
       <p className="muted">{verified ? `Уведомления ${reminderSettings.enabled ? 'включены' : 'выключены'}.` : 'Откройте LUMI из Telegram, чтобы настроить уведомления.'}</p>
       {verified && <div className="button-row"><button className="secondary" onClick={editReminder}>Настроить</button>
@@ -231,10 +227,7 @@ export function Activity({ items, habits, goals, today, navigate, initData }) {
     </Section>
     <div className="progress-stats">{counts.map(([label,value,Icon])=><div className="card" key={label}><Icon size={17}/><strong>{value}</strong><small>{label}</small></div>)}</div>
     <Section title="Достижения" className="card progress-profile"><Milestones levels={buildMilestones(items,habits,goals,today)}/></Section>
-    <Section title="Соревнования с друзьями" className="card friend-challenge" action={<span className="glyph"><Award size={19}/></span>}>
-      <strong>Недельный вызов</strong><p>Отдельный топ для друзей по приглашению. Баллы за выполненные задачи и отметки привычек.</p>
-      <small>Макет раздела. Приглашения и совместный счёт ещё не подключены.</small>
-    </Section>
+    <FriendsChallenges initData={initData}/>
     <RankingPanel initData={initData} personal={activity.slice(-7).reduce((total,day)=>total+day.done+day.habits,0)}/>
   </div>;
 }

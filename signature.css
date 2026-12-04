@@ -78,3 +78,7 @@
   .signature-mission{grid-column:1;grid-row:3}
 }
 @media(prefers-reduced-motion:no-preference){.orbit-progress{transition:stroke-dasharray .35s ease}}
+.timed-settings .notify-check{display:flex;align-items:flex-start;gap:8px;margin:9px 0}
+.notify-check input{width:auto;min-height:auto;margin-top:3px}
+.friend-invite{display:grid;gap:8px;margin:10px 0}
+.friend-invite label{display:grid;gap:5px}
