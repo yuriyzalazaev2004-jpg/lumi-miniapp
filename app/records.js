@@ -45,13 +45,15 @@ export function actions(store, setEditor, setError) {
     if (['subscription', 'task', 'event', 'sport'].includes(kind)) fields.push(field('repeat', 'Повтор', null, {
       options: [['', 'Один раз'], ['daily', 'Каждый день'], ['weekly', 'Каждую неделю'], ['monthly', 'Каждый месяц'], ['yearly', 'Каждый год']],
     }));
-    if (['task', 'event', 'sport', 'subscription'].includes(kind)) fields.push(field('time', 'Время', 'time'));
+    if (['task', 'event', 'sport', 'subscription'].includes(kind)) fields.push(field('time', ['task','event'].includes(kind)?'Время начала':'Время', 'time'));
+    if (['task','event'].includes(kind)) fields.push(field('endTime','Время окончания','time'),field('taskIcon','Иконка','task-icon'),field('iconColor','Цвет иконки','text',{options:[['','По умолчанию'],['#9467ed','Фиолетовый'],['#359b75','Зелёный'],['#d27636','Оранжевый'],['#478bd5','Синий'],['#d45b78','Розовый']]}));
     if (kind === 'sport') fields.push(field('minutes', 'Длительность, мин', 'number', { min: 1 }));
     fields.push(field('notes', 'Заметка', 'textarea'));
     edit(keys.items, { title: (original ? 'Изменить' : 'Добавить') + ' · ' + names[kind],
       initial: { ...initial, kind }, original, fields,
       validate: row => {
         row.kind = kind;
+        if (row.endTime && (!row.time || row.endTime <= row.time)) throw new Error('Время окончания должно быть позже времени начала.');
         if (kind === 'debt' && Number(row.paid) > row.amount) throw new Error('Погашенная сумма превышает долг.');
       } });
   }
