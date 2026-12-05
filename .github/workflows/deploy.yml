@@ -41,6 +41,9 @@ jobs:
             npm install
           fi
 
+      - name: Test LUMI
+        run: npm test
+
       - name: Build LUMI
         run: npm run build
 
