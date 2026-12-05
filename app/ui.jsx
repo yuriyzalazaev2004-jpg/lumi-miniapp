@@ -59,16 +59,40 @@ export function Rows({ rows, empty, edit, remove, toggle, detail, amount, leadin
 }
 export function Dialog({ title, close, children }) {
   const dialog = useRef(null);
+  const closeTimer = useRef();
+  const closeLatest = useRef(close);
+  useEffect(() => { closeLatest.current = close; }, [close]);
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
-    return () => element.close();
+    return () => { clearTimeout(closeTimer.current); element.close(); };
   }, []);
-  return <dialog className="sheet" ref={dialog} aria-label={title} onCancel={event => { event.preventDefault(); close(); }}
-    onClick={event => { if (event.target === dialog.current) close(); }}>
-    <div className="sheet-body"><div className="section-head"><h2>{title}</h2><IconButton icon={X} label="Закрыть" onClick={close}/></div>{children}</div>
+  function finishClose() {
+    clearTimeout(closeTimer.current);
+    if (!dialog.current?.open) return;
+    dialog.current.close();
+    closeLatest.current();
+  }
+  function requestClose() {
+    const element = dialog.current;
+    if (element.hasAttribute('data-closing')) return;
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      finishClose();
+      return;
+    }
+    element.setAttribute('data-closing', '');
+    closeTimer.current = setTimeout(finishClose, 200);
+  }
+  return <dialog className="sheet" ref={dialog} aria-label={title} onCancel={event => { event.preventDefault(); requestClose(); }}
+    onAnimationEnd={event => {
+      if (event.target !== dialog.current || event.animationName !== 'lumi-sheet-out' || event.nativeEvent.pseudoElement) return;
+      finishClose();
+    }}
+    onClick={event => { if (event.target === dialog.current) requestClose(); }}>
+    <div className="sheet-body"><div className="section-head"><h2>{title}</h2><IconButton icon={X} label="Закрыть" onClick={requestClose}/></div>{children}</div>
   </dialog>;
 }
+
 export function Editor({ config, close }) {
   const [error, setError] = useState('');
   const [timing,setTiming]=useState({time:config.initial.time||'',endTime:config.initial.endTime||''});

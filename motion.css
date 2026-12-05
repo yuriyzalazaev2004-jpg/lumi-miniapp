@@ -1,0 +1,78 @@
+/* Short, interruptible motion: animate composited properties, not layout or blur. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --lumi-motion-out: cubic-bezier(.2,.72,.24,1);
+    --lumi-motion-spring: cubic-bezier(.18,.85,.25,1.14);
+  }
+
+  #main { --route-offset: 13px; }
+  #main[data-motion="back"] { --route-offset: -13px; }
+  #main[data-motion]:not([data-motion="idle"]) {
+    animation: lumi-route-in 280ms var(--lumi-motion-out);
+  }
+  /* The route owns the reveal, so nested screens don't fade twice. */
+  #main > .flow { animation: none; }
+
+  .bottom-nav button[aria-current="page"] > svg {
+    animation: lumi-dock-select 320ms var(--lumi-motion-spring);
+  }
+  .bottom-nav button, .primary, .secondary, .icon-button,
+  .quick-sheet-row, .service-grid .service, .home-upnext, .home-insights button,
+  .week-strip button, .month-grid button, .tabs button {
+    transition: transform 230ms var(--lumi-motion-spring),
+      background-color 170ms ease-out, border-color 170ms ease-out, color 170ms ease-out, filter 170ms ease-out;
+  }
+  .bottom-nav button:active, .primary:active, .secondary:active, .icon-button:active,
+  .quick-sheet-row:active, .service-grid .service:active, .home-upnext:active,
+  .home-insights button:active, .week-strip button:active, .month-grid button:active, .tabs button:active {
+    scale: none;
+    transform: scale(.964);
+    transition-duration: 85ms;
+  }
+  .planner-check[aria-pressed="true"] > svg,
+  .rows .icon-button[aria-pressed="true"] > svg {
+    animation: lumi-dock-select 260ms var(--lumi-motion-spring);
+  }
+
+  .sheet[open] { animation: lumi-sheet-in 320ms var(--lumi-motion-out); }
+  .sheet[open]::backdrop { animation: lumi-backdrop-in 210ms ease-out; }
+  .sheet[open][data-closing] { animation: lumi-sheet-out 170ms cubic-bezier(.4,0,.7,.2) both; }
+  .sheet[open][data-closing]::backdrop { animation: lumi-backdrop-out 170ms ease-out both; }
+  .sheet[open][data-closing] { pointer-events: none; }
+  .sheet[open] .quick-sheet-row {
+    animation: lumi-row-in 260ms var(--lumi-motion-out) both;
+    animation-delay: calc(var(--sheet-row, 0) * 28ms);
+  }
+  .quick-sheet-row:nth-child(2) { --sheet-row: 1; }
+  .quick-sheet-row:nth-child(3) { --sheet-row: 2; }
+  .quick-sheet-row:nth-child(4) { --sheet-row: 3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav button, .primary, .secondary, .icon-button, .quick-sheet-row,
+  .week-strip button, .month-grid button, .tabs button { transition: none; }
+}
+
+@keyframes lumi-route-in {
+  from { opacity: .58; transform: translate3d(var(--route-offset), 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes lumi-dock-select {
+  0% { transform: scale(.83); }
+  62% { transform: scale(1.09); }
+  100% { transform: scale(1); }
+}
+@keyframes lumi-sheet-in {
+  from { opacity: .55; transform: translate3d(0, min(22vh, 132px), 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes lumi-sheet-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(0, min(16vh, 96px), 0); }
+}
+@keyframes lumi-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lumi-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes lumi-row-in {
+  from { opacity: .12; translate: 0 7px; }
+  to { opacity: 1; translate: 0 0; }
+}

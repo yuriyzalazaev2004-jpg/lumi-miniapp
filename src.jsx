@@ -20,6 +20,7 @@ import './app.css';
 import './lumi-shell.css';
 import './reference-pass.css';
 import './signature.css';
+import './motion.css';
 
 const AUTH = 'https://umdoukuwhnzdywytcmun.supabase.co/functions/v1/telegram-auth';
 const NAV = [['home', 'Главная', House], ['calendar', 'Мой день', CalendarDays], ['finance', 'Финансы', Wallet],
@@ -105,7 +106,8 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
   const store = useMemo(() => openStorage(owner), [owner]);
   const [sync, setSync] = useState(owner === 'guest' ? 'local' : 'loading');
   const [, refresh] = useState(0);
-  const [page, setPage] = useState('home');
+  const [route, setRoute] = useState({ page: 'home', motion: 'idle' });
+  const { page, motion } = route;
   const [kitchenMode,setKitchenMode]=useState('fridge');
   const [now,setNow]=useState(()=>new Date());
   const today=dayKey(now);
@@ -131,7 +133,12 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
     if (page !== next) { try { tg?.HapticFeedback?.selectionChanged?.(); } catch { /* Optional Telegram capability. */ } }
     if(next==='kitchen') setKitchenMode(day||'fridge');
     if (next === 'calendar' && (day || page === 'home')) setSelected(day || today);
-    setPage(next);
+    if (page !== next) {
+      const sectionIndex = value => NAV.findIndex(([key]) => key === value || key === 'services' && services[value]);
+      const from = sectionIndex(page), to = sectionIndex(next);
+      const direction = from === to ? (next === 'services' ? 'back' : 'forward') : to < from ? 'back' : 'forward';
+      setRoute({ page: next, motion: direction });
+    }
     window.scrollTo(0, 0);
   }
   useEffect(() => {
@@ -183,7 +190,7 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
       </div>
     </header>
     {timed && <aside className="card timed-nudge" aria-label="Напоминание" role="status"><Bell size={20}/><span><strong>{timed.title}</strong><small>{dayLabel(timed.date)} · {timed.time}</small></span><button className="secondary" onClick={dismissTimed}>Закрыть</button></aside>}
-    <main key={page} tabIndex={-1} data-page={page} id="main" aria-busy={sync === 'loading' || undefined}>{screen}</main>
+    <main key={page} tabIndex={-1} data-page={page} data-motion={motion} id="main" aria-busy={sync === 'loading' || undefined}>{screen}</main>
     <nav className="bottom-nav" aria-label="Главная навигация">{NAV.map(([key, label, Icon]) => {
       const active = page === key || key === 'services' && services[page];
       return <React.Fragment key={key}>{key === 'finance' && <button className="dock-add" aria-label="Быстро добавить" onClick={() => setQuickAdd(true)}><Plus size={23}/></button>}
