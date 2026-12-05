@@ -85,3 +85,19 @@
   .kitchen .k-recipe-list button { gap: 5px; }
   .kitchen .k-recipe-list .k-arrow { display: none; }
 }
+
+.k-recipe-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+.k-filter-trigger { min-height:44px; justify-content:center; padding-inline:10px; white-space:nowrap; }
+.k-filter-count { display:grid; place-items:center; min-width:20px; min-height:20px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+.k-filter-sheet, .k-filter-pantry { display:grid; gap:10px; min-width:0; }
+.k-filter-selects, .k-filter-stock-form, .k-filter-buttons { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+.k-filter-stock-form { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+.k-filter-stock-form button { min-height:43px; justify-content:center; }
+.k-filter-stock-form button:disabled { opacity:.48; cursor:default; }
+.k-filter-pantry { border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding-block:12px; }
+.k-filter-pantry p, .k-filter-pantry details { color:var(--muted); font-size:.8rem; overflow-wrap:anywhere; }
+.k-filter-pantry summary { cursor:pointer; padding-block:4px; }
+.k-filter-stock-list { display:flex; flex-wrap:wrap; gap:5px; list-style:none; margin:0; padding:0; }
+.k-filter-stock-list button { min-height:34px; padding:5px 8px; background:var(--accent-soft); }
+.k-filter-buttons { grid-template-columns:auto minmax(0,1fr); margin-top:3px; }
+.k-filter-buttons button { justify-content:center; }

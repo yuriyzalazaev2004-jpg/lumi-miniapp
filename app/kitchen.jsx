@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { AlertCircle, BookOpen, CalendarDays, Check, ChefHat, ChevronRight, Clock3, Package, Refrigerator, ShoppingBasket, Users } from 'lucide-react';
+import { AlertCircle, BookOpen, CalendarDays, Check, ChefHat, ChevronRight, Clock3, Package, Refrigerator, ShoppingBasket, SlidersHorizontal, Users, X } from 'lucide-react';
 import KitchenArt from './kitchen-art.jsx';
-import { mealOrder, mealRanking, matchesRecipe, portionEnergy } from './food-guide.js';
+import { mealOrder, mealRanking, matchesRecipe, matchesRecipeStock, matchesRecipeTime, portionEnergy, recipeTimeOptions, totalRecipeMinutes } from './food-guide.js';
 import { RECIPE_NUTRITION, RECIPE_CATALOG } from '../recipes-more.js';
 import { dayLabel, keys, kindOf, list, shift, titleOf, uid, when } from './model.js';
 import { field, required } from './records.js';
-import { Add, Dialog, Heading, Rows, Section, Tabs } from './ui.jsx';
+import { Add, Dialog, Heading, Rows, Section } from './ui.jsx';
 import './kitchen-polish.css';
 
 const modes = [['fridge', 'Холодильник'], ['shopping', 'Покупки'], ['recipes', 'Рецепты'], ['plan', 'Меню']];
@@ -25,6 +25,11 @@ const products = [...new Set([...Object.keys(byName), ...Object.keys(RECIPE_NUTR
 const normalize = value => String(value || '').trim().toLowerCase().replaceAll('ё', 'е');
 const categoryOf = name => Object.hasOwn(byName, name) ? byName[name] : 'Прочее';
 const categoryOptions = [...Object.keys(categories), 'Прочее'].map(value => [value, value]);
+const recipeDurationLabel = recipe => {
+  if (!recipe.waitMinutes) return recipe.minutes + ' мин';
+  const rest = recipe.waitMinutes % 60 === 0 ? (recipe.waitMinutes / 60) + ' ч' : recipe.waitMinutes + ' мин';
+  return recipe.minutes + ' мин + от ' + rest + ' ожидания';
+};
 const units = [['г', 'г'], ['кг', 'кг'], ['мл', 'мл'], ['л', 'л'], ['шт', 'шт'], ['уп.', 'уп.']];
 const quantity = field('quantity', 'Количество', 'number', { min: 0, step: 0.01 });
 const unit = field('unit', 'Единица', null, { options: units });
@@ -41,7 +46,13 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
   const [servings, setServings] = useState(1);
   const [date, setDate] = useState(today);
   const [notice, setNotice] = useState('');
-  const [onlyReady, setOnlyReady] = useState(false);
+  const [recipeFiltersOpen, setRecipeFiltersOpen] = useState(false);
+  const [cookTime, setCookTime] = useState('');
+  const [stockFilter, setStockFilter] = useState('');
+  const [extraStock, setExtraStock] = useState([]);
+  const [stockInput, setStockInput] = useState('');
+  const [stockError, setStockError] = useState('');
+  const recipeFilterCount = [meal, cookTime, stockFilter, goal !== 'all', extraStock.length > 0].filter(Boolean).length;
   const [onlyExpiring, setOnlyExpiring] = useState(false);
   const [allProducts, setAllProducts] = useState(false);
   const choose = value => { setMode(value); setQuery(''); setOnlyExpiring(false); setAllProducts(false); };
@@ -58,7 +69,10 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
   const plans = list(store.read(keys.meals)).sort(when);
   const match = name => normalize(name).includes(normalize(query));
   const available = fridge.filter(row => (!row.expiry || row.expiry >= today) && (row.quantity == null || row.quantity === '' || Number(row.quantity) > 0));
+  const pantryNames = [...new Set(available.map(titleOf).filter(Boolean))].sort((a,b) => a.localeCompare(b, 'ru'));
+  const selectedStock = new Set(extraStock.map(normalize));
   function missingGrams(recipe, count, part) {
+    if (selectedStock.has(normalize(part.name))) return 0;
     const food = available.filter(row => normalize(titleOf(row)) === normalize(part.name));
     // Legacy stock may be marked available without a weighed quantity.
     if (food.some(row => row.quantity == null || row.quantity === '' || !['г', 'кг'].includes(row.unit))) return 0;
@@ -70,10 +84,10 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
   }
   const expiring = fridge.filter(row => row.expiry && row.expiry <= shift(today, 3));
   const expiryLabel = row => !row.expiry ? '' : row.expiry < today ? 'Просрочен' : row.expiry === today ? 'Годен до сегодня' : '';
-  const ranked = RECIPE_CATALOG.filter(recipe => matchesRecipe(recipe, query) && (!meal || recipe.meal === meal))
+  const ranked = RECIPE_CATALOG.filter(recipe => matchesRecipe(recipe, query) && (!meal || recipe.meal === meal) && matchesRecipeTime(recipe, cookTime))
     .map(recipe => ({ recipe, missing: missingParts(recipe).length, energy:portionEnergy(recipe,RECIPE_NUTRITION) }))
-    .filter(row => !onlyReady || row.missing === 0)
-    .sort((a, b) => a.missing - b.missing || a.recipe.minutes - b.recipe.minutes);
+    .filter(row => matchesRecipeStock(row.missing, stockFilter))
+    .sort((a, b) => a.missing - b.missing || totalRecipeMinutes(a.recipe) - totalRecipeMinutes(b.recipe));
   const shownStock = (onlyExpiring ? expiring : fridge).filter(row => match(titleOf(row)) && (!category || row.category === category))
     .sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || titleOf(a).localeCompare(titleOf(b), 'ru'));
   const listedProducts = [...new Set([...products, ...Object.keys(catalog)])]
@@ -81,6 +95,19 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
   const upcoming = plans.filter(row => row.date >= today);
   const earlier = plans.filter(row => !row.date || row.date < today);
   const missing = opened ? missingParts(opened, servings) : [];
+
+  function addExtraStock(event) {
+    event.preventDefault();
+    const name = products.find(product => normalize(product) === normalize(stockInput));
+    if (!name) { setStockError('Выберите продукт из подсказок.'); return; }
+    if (!selectedStock.has(normalize(name))) setExtraStock(previous => [...previous, name]);
+    setStockInput(''); setStockError('');
+  }
+
+  function resetRecipeFilters() {
+    setCookTime(''); setMeal(''); setGoal('all'); setStockFilter('');
+    setExtraStock([]); setStockError(''); setStockInput('');
+  }
 
   function stock(name, row) {
     actions.setEditor({ title: row ? 'Изменить продукт' : 'Добавить в холодильник',
@@ -180,18 +207,15 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
       {purchased.length > 0 && <Section className="k-purchased" title={'Уже куплено · ' + purchased.length}>{shoppingRows(purchased)}</Section>}
     </>}
     {mode === 'recipes' && <>
-      <div className="filters k-filters"><label>Поиск рецептов<input type="search" placeholder="Блюдо или ингредиент" value={query} onChange={event => setQuery(event.target.value)}/></label>
-        <label>Приём пищи<select value={meal} onChange={event => setMeal(event.target.value)}><option value="">Любой</option>
-          {mealTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <Section title="Подбор по цели" className="card k-nutrition">
-        <Tabs options={[[ 'all','Все'],['lighter','Снижение'],['maintain','Поддержание'],['heartier','Набор']]} value={goal} onChange={setGoal} label="Цель питания"/>
-        <p>{{all:'Выберите цель, чтобы изменить порядок блюд внутри каждого приёма пищи.', lighter:'Сначала блюда с меньшей калорийностью на порцию.', maintain:'Сначала блюда со средней калорийностью для этого приёма пищи.', heartier:'Сначала более калорийные блюда на порцию.'}[goal]}</p>
-        <small>Калорийность приблизительная. Это сортировка рецептов, не норма калорий и не диета.</small>
-      </Section>
-      <Section title="Что приготовить" className="k-recipes" action={<button className="secondary k-ready-filter" type="button"
-        aria-pressed={onlyReady} onClick={() => setOnlyReady(!onlyReady)}><Check size={15}/>Всё есть</button>}>
-        {!ranked.length ? empty(BookOpen, 'Нет подходящих рецептов', onlyReady
-          ? 'Отключите фильтр «Всё есть», чтобы увидеть блюда с недостающими ингредиентами.' : 'Попробуйте другой запрос или приём пищи.')
+      <div className="k-recipe-toolbar">
+        <label>Поиск рецептов<input type="search" placeholder="Блюдо или ингредиент" value={query} onChange={event => setQuery(event.target.value)}/></label>
+        <button className="secondary k-filter-trigger" type="button" aria-haspopup="dialog" onClick={() => setRecipeFiltersOpen(true)}>
+          <SlidersHorizontal size={18}/><span>Фильтры</span>{recipeFilterCount > 0 && <span className="k-filter-count">{recipeFilterCount}</span>}
+        </button>
+      </div>
+      <Section title="Что приготовить" className="k-recipes">
+        {!ranked.length ? empty(BookOpen, 'Нет подходящих рецептов', stockFilter
+          ? 'Попробуйте учесть больше продуктов или изменить фильтр «Что есть дома».' : 'Попробуйте другой запрос или измените фильтры.')
           : mealTypes.filter(type=>!meal||type===meal).map(type=>{
             const rows=mealRanking(ranked.filter(row=>row.recipe.meal===type),goal);
             return rows.length>0&&<section key={type} className="k-meal-group" aria-label={type}>
@@ -199,7 +223,7 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
               <div className="k-recipe-list">{rows.map(({recipe,missing,energy})=><button key={recipe.name} type="button" onClick={()=>{
                 setServings(recipe.servings);setOpened(recipe);setNotice('');setDate(today);
               }}><span className="k-recipe-copy"><strong>{recipe.name}</strong>
-                <small>{recipe.minutes} мин{energy!==null?` · ≈ ${energy} ккал / порция`:''}</small></span><span className={'k-chip'+(missing?'':' is-ready')}>{missing?'Докупить: '+missing:'Всё есть'}</span><ChevronRight size={16} className="k-arrow"/></button>)}</div>
+                <small>{recipeDurationLabel(recipe)}{energy!==null?` · ≈ ${energy} ккал / порция`:''}</small></span><span className={'k-chip'+(missing?'':' is-ready')}>{missing?'Докупить: '+missing:'Всё есть'}</span><ChevronRight size={16} className="k-arrow"/></button>)}</div>
             </section>;
           })}
       </Section>
@@ -210,10 +234,53 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
       </Section>
       {earlier.length > 0 && <Section title="Прошедшие дни">{menuRows([...earlier].reverse())}</Section>}
     </>}
+    {mode === 'recipes' && recipeFiltersOpen && <Dialog title="Фильтры рецептов" close={() => setRecipeFiltersOpen(false)}>
+      <div className="k-filter-sheet">
+        <div className="k-filter-selects">
+          <label>Время приготовления<select value={cookTime} onChange={event => setCookTime(event.target.value)}>
+            {recipeTimeOptions.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+          </select></label>
+          <label>Приём пищи<select value={meal} onChange={event => setMeal(event.target.value)}><option value="">Любой</option>
+            {mealTypes.map(value => <option key={value}>{value}</option>)}
+          </select></label>
+        </div>
+        <section className="k-filter-pantry">
+          <label>Что есть дома<select value={stockFilter} onChange={event => setStockFilter(event.target.value)}>
+            <option value="">Показывать все блюда</option><option value="ready">Только если всё есть</option>
+            <option value="almost">Не хватает до 2 продуктов</option>
+          </select></label>
+          {pantryNames.length ? <details>
+            <summary>Учтено из холодильника: {pantryNames.length}</summary>
+            <p>{pantryNames.join(', ')}</p>
+          </details> : <p>В холодильнике LUMI нет отмеченных продуктов.</p>}
+          <form className="k-filter-stock-form" onSubmit={addExtraStock}>
+            <label>Учесть продукт на этот раз<input value={stockInput} list="product-catalog" placeholder="Например, бананы" onChange={event => {
+              setStockInput(event.target.value); setStockError('');
+            }}/></label>
+            <button type="submit" className="secondary" disabled={!stockInput.trim()}>Учесть</button>
+          </form>
+          {stockError && <p className="error" role="alert">{stockError}</p>}
+          {extraStock.length > 0 && <ul className="k-filter-stock-list" aria-label="Временно учтённые продукты">{extraStock.map(name => <li key={name}>
+            <button className="secondary" type="button" aria-label={'Не учитывать: ' + name} onClick={() => setExtraStock(previous => previous.filter(item => item !== name))}>
+              {name}<X size={14} aria-hidden="true"/>
+            </button>
+          </li>)}</ul>}
+        </section>
+        <label>Порядок по калорийности<select value={goal} onChange={event => setGoal(event.target.value)}>
+          <option value="all">По доступности продуктов</option><option value="lighter">Менее калорийные сначала</option>
+          <option value="maintain">Средняя калорийность сначала</option><option value="heartier">Более калорийные сначала</option>
+        </select></label>
+        <small>Калорийность приблизительная и указана на порцию.</small>
+        <div className="k-filter-buttons">
+          <button type="button" className="secondary" onClick={resetRecipeFilters}>Сбросить</button>
+          <button type="button" className="primary" onClick={() => setRecipeFiltersOpen(false)}>Показать рецепты · {ranked.length}</button>
+        </div>
+      </div>
+    </Dialog>}
     {opened && <Dialog title={opened.name} close={() => setOpened(null)}>
       <div className="k-recipe-sheet">
         <KitchenArt kind={opened.meal}/>
-        <div className="k-sheet-meta"><span><Clock3 size={15}/> {opened.minutes} мин</span><span><ChefHat size={15}/> {opened.meal}</span></div>
+        <div className="k-sheet-meta"><span><Clock3 size={15}/> {recipeDurationLabel(opened)}</span><span><ChefHat size={15}/> {opened.meal}</span></div>
         <label className="k-servings"><span><Users size={17}/> Порций</span>
           <input type="number" min="1" max="30" value={servings} onChange={event => setServings(Math.max(1, Math.min(30, Math.floor(Number(event.target.value)) || 1)))}/></label>
         <section><h3>Ингредиенты</h3>

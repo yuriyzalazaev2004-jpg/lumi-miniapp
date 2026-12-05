@@ -25,3 +25,28 @@ export function matchesRecipe(recipe, query) {
   const fields = [recipe.name, ...recipe.parts.map(part => part.name)].map(clean);
   return words.every(word => fields.some(field => field.includes(word)));
 }
+
+export const recipeTimeOptions = [
+  ['', 'Любое время'],
+  ['quick', 'До 15 мин'],
+  ['medium', '16–30 мин'],
+  ['slow', 'Больше 30 мин'],
+];
+
+export function totalRecipeMinutes(recipe) {
+  return recipe.minutes + (recipe.waitMinutes ?? 0);
+}
+
+export function matchesRecipeTime(recipe, time) {
+  const total = totalRecipeMinutes(recipe);
+  if (time === 'quick') return total <= 15;
+  if (time === 'medium') return total > 15 && total <= 30;
+  if (time === 'slow') return total > 30;
+  return true;
+}
+
+export function matchesRecipeStock(missing, stockFilter) {
+  if (stockFilter === 'ready') return missing === 0;
+  if (stockFilter === 'almost') return missing <= 2;
+  return true;
+}
