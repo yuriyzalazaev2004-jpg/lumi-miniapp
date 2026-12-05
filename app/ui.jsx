@@ -1,7 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Circle, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Briefcase, Palette, Dumbbell, ShoppingCart, Heart, Car, BookOpen, Wallet, Users, Coffee, House, Plane, Gamepad2, Pill, CalendarDays, Star, Camera, Music, Phone, Code, ListTodo, Check, Circle, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { titleOf } from './model.js';
 
+const taskIcons = { work:[Briefcase,'Работа'], art:[Palette,'Дизайн'], sport:[Dumbbell,'Спорт'], shop:[ShoppingCart,'Покупки'], heart:[Heart,'Личное'], car:[Car,'Транспорт'], study:[BookOpen,'Учёба'], wallet:[Wallet,'Финансы'], people:[Users,'Встреча'], coffee:[Coffee,'Отдых'], home:[House,'Дом'], plane:[Plane,'Поездка'], game:[Gamepad2,'Игры'], health:[Pill,'Здоровье'], calendar:[CalendarDays,'Событие'], star:[Star,'Важное'], camera:[Camera,'Фото'], music:[Music,'Музыка'], phone:[Phone,'Звонок'], code:[Code,'Разработка'] };
+export function TaskIcon({row, size=16, fallback:Fallback=ListTodo}) {
+  const Icon=taskIcons[row.taskIcon]?.[0] || Fallback;
+  return <Icon size={size} style={{color:row.iconColor||undefined}} aria-hidden="true"/>;
+}
+export function timeRange(row) {
+  if (!row.time) return '';
+  if (!row.endTime || row.endTime<=row.time) return row.time;
+  return row.time+' — '+row.endTime;
+}
+function IconPicker({name, initial}) {
+  const [value,setValue]=useState(initial||'');
+  return <div role="group" aria-label="Иконка задачи" style={{display:'grid',gridTemplateColumns:'repeat(5,minmax(0,1fr))',gap:6}}>
+    <input type="hidden" name={name} value={value}/>
+    {[['', [ListTodo,'По умолчанию']],...Object.entries(taskIcons)].map(([key,[Icon,label]])=><button type="button" key={key} title={label} aria-label={label} aria-pressed={value===key} className="secondary" style={{minWidth:0,padding:10,outline:value===key?'2px solid var(--lumi-accent)':undefined}} onClick={()=>setValue(key)}><Icon size={20}/></button>)}
+  </div>;
+}
 export function Heading({ title, subtitle, icon: Icon }) {
   return <header className="heading">{Icon && <span className="glyph"><Icon size={22}/></span>}
     {subtitle && <p>{subtitle}</p>}<h1>{title}</h1>
@@ -54,6 +71,9 @@ export function Dialog({ title, close, children }) {
 }
 export function Editor({ config, close }) {
   const [error, setError] = useState('');
+  const [timing,setTiming]=useState({time:config.initial.time||'',endTime:config.initial.endTime||''});
+  const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+  const duration=timing.time&&timing.endTime?minutes(timing.endTime)-minutes(timing.time):0;
   function submit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -68,12 +88,13 @@ export function Editor({ config, close }) {
   }
   return <Dialog title={config.title} close={close}><form className="form" onSubmit={submit}>
     {config.fields.map(field => <label key={field.name}>{field.label}
-      {field.options ? <select name={field.name} required={field.required} defaultValue={config.initial[field.name] ?? ''}>
+      {field.type === 'task-icon' ? <IconPicker name={field.name} initial={config.initial[field.name]}/> : field.options ? <select name={field.name} required={field.required} defaultValue={config.initial[field.name] ?? ''}>
         {field.options.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </select> : field.type === 'textarea' ? <textarea required={field.required} name={field.name} defaultValue={config.initial[field.name] ?? ''} maxLength={1000}/>
         : <input name={field.name} type={field.type || 'text'} required={field.required} defaultValue={config.initial[field.name] ?? ''}
-          min={field.min} max={field.max} step={field.step} list={field.list} maxLength={160}/>}
+          onChange={['time','endTime'].includes(field.name)?e=>setTiming(prev=>({...prev,[field.name]:e.target.value})):undefined} min={field.min} max={field.max} step={field.step} list={field.list} maxLength={160}/>}
     </label>)}
+    {config.fields.some(f=>f.name==='endTime') && duration>0 && <p>Продолжительность: {Math.floor(duration/60)} ч {duration%60} мин</p>}
     {error && <p role="alert" className="error">{error}</p>}
     <button className="primary" type="submit">Сохранить</button>
   </form></Dialog>;
