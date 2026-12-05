@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Flame, Heart, Pencil, Sparkles, Target, Trash2, Trophy, Wallet } from 'lucide-react';
 import { asDate, dayLabel, keys, list, money, shift, streak, titleOf } from './model.js';
 import { field, required } from './records.js';
 import { Month } from './planner.jsx';
+import { cycleCheckKey, cycleForecast, cycleMarks, readCycleCheck, validatePeriod, writeCycleCheck } from './cycle-forecast.js';
 import { Add, Dialog, Empty, Heading, IconButton, Rows, Section, Tabs } from './ui.jsx';
 
 import './wellbeing-polish.css';
@@ -158,26 +159,37 @@ export function Goals({ goals, actions }) {
   </div>;
 }
 
+const cycleDate = date => dayLabel(date, { day: 'numeric', month: 'long' });
+const cycleRange = (start, end) => start === end ? cycleDate(start) : cycleDate(start) + ' – ' + cycleDate(end);
+
 export function Cycle({ store, today, actions }) {
   const [selected, setSelected] = useState(today);
-  const periods = list(store.read(keys.periods)).filter(row => row.start).sort((a, b) => b.start.localeCompare(a.start));
+  const calendar = useRef(null);
   const notes = list(store.read(keys.cycleNotes));
   const settings = { length: 28, duration: 5, ...store.read(keys.cycleSettings) };
-  const length = Math.max(15, Math.min(90, Number(settings.length) || 28));
-  const duration = Math.max(1, Math.min(15, Number(settings.duration) || 5));
-  const last = periods.find(row => row.start <= today);
-  let upcoming = last ? shift(last.start, length) : '';
-  while (upcoming && upcoming < today) upcoming = shift(upcoming, length);
-  const marks = {};
-  if (upcoming) for (let index = 0; index < duration; index++) marks[shift(upcoming, index)] = 'Прогноз';
-  for (const row of periods) {
-    const end = row.end || row.start;
-    for (let day = row.start, count = 0; day <= end && count < 370; day = shift(day, 1), count++) marks[day] = 'Менструация';
+  const { periods, last, expected, delay, horizon, projections, marks, showFertility } =
+    cycleForecast(store.read(keys.periods), settings, today);
+  const checkId = expected ? cycleCheckKey(last.start, expected) : '';
+  const checked = checkId && readCycleCheck(store.read(keys.cycleChecks), checkId);
+  const selectedPeriod = periods.find(row => row.start <= selected && (row.end || row.start) >= selected);
+  const currentPeriod = periods.find(row => row.start <= today && (row.end || row.start) >= today);
+  function showInCalendar(date) {
+    setSelected(date);
+    calendar.current?.focus({ preventScroll: true });
+    calendar.current?.scrollIntoView({ block: 'start' });
   }
-  function periodEditor(row) {
-    actions.edit(keys.periods, { title: row ? 'Изменить период' : 'Добавить период', original: row,
-      initial: { start: selected, ...row }, fields: [required('start', 'Начало', 'date', { max: today }), field('end', 'Окончание', 'date', { max: today })],
-      validate: values => { if (values.end && values.end < values.start) throw new Error('Окончание указано раньше начала.'); } });
+  function openRecording(date, existing = null) {
+    periodEditor(existing || periods.find(row => row.start <= date && (row.end || row.start) >= date), date);
+  }
+  function periodEditor(row, date = selected <= today ? selected : today) {
+    actions.edit(keys.periods, { title: row ? 'Изменить период' : 'Записать начало месячных', original: row,
+      initial: { start: date, ...row },
+      fields: [required('start', 'Дата начала', 'date', { max: today }), field('end', 'Дата окончания', 'date', { max: today })],
+      validate: values => validatePeriod(values, today, store.read(keys.periods), row) });
+  }
+  function markNotStarted(clear = false) {
+    if (!expected || expected > today) return;
+    actions.attempt(() => store.update(keys.cycleChecks, value => writeCycleCheck(value, checkId, clear ? '' : today)));
   }
   function noteEditor(row) {
     actions.edit(keys.cycleNotes, { title: row ? 'Изменить заметку' : 'Новая заметка', original: row,
@@ -185,17 +197,56 @@ export function Cycle({ store, today, actions }) {
   }
   function editSettings() {
     actions.setEditor({ title: 'Настройки цикла', initial: settings, fields: [
-      required('length', 'Длина цикла, дн.', 'number', { min: 15, max: 90 }),
-      required('duration', 'Длительность менструации, дн.', 'number', { min: 1, max: 15 }),
+      required('length', 'Длина цикла, дн.', 'number', { min: 15, max: 90, step: 1 }),
+      required('duration', 'Длительность менструации, дн.', 'number', { min: 1, max: 15, step: 1 }),
     ], save: value => store.update(keys.cycleSettings, current => ({ ...current, ...value })) });
   }
   return <div className="flow wb-screen wb-cycle"><Heading title="Женское здоровье" subtitle="Цикл и самочувствие" icon={Heart}/>
-    <div className="hero cycle-hero"><span className="cycle-orbit"><Heart size={28}/></span><div><small>Ориентировочное начало</small><h2>{upcoming ? dayLabel(upcoming) : 'Добавьте период'}</h2>
-      <button className="hero-link" onClick={editSettings}>Настройки цикла</button></div></div>
-    <Month selected={selected} onSelect={setSelected} marks={marks}/>
-    <section className="card cycle-legend" aria-label="Обозначения календаря"><div><span className="cycle-mark"/> Записанные дни</div><div><span className="cycle-mark prediction"/> Прогноз</div>
-      <p>Прогноз приблизительный. Если указано только начало, в календаре отмечается один записанный день.</p></section>
-    <Section title="Менструации" action={<Add onClick={() => periodEditor()}/>}>
+    <div className="hero cycle-hero"><span className="cycle-orbit"><Heart size={28}/></span><div>
+      <small>{delay ? 'От ожидаемой даты' : 'Ориентировочное начало'}</small>
+      <h2>{delay ? 'Задержка: ' + delay + ' дн.' : expected ? cycleDate(expected) : 'Добавьте дату начала'}</h2>
+      {delay > 0 && <p>Ожидалось {cycleDate(expected)}. Начало пока не записано.</p>}
+      <button className="hero-link" onClick={editSettings}>Настройки цикла</button>
+    </div></div>
+    <div className="card cycle-checkin">
+      <div className="cycle-checkin-buttons">
+        <button className="primary" type="button" onClick={() => openRecording(today, currentPeriod)}>{currentPeriod ? 'Изменить даты' : 'Начались'}</button>
+        {expected && expected <= today && <button className="secondary" type="button" disabled={Boolean(checked)} onClick={() => markNotStarted()}>Не начались</button>}
+      </div>
+      {checked && expected <= today && <div className="cycle-checkin-status">
+        <small role="status">Отмечено «Не начались» · {cycleDate(checked.date)}</small>
+        <button className="link" type="button" onClick={() => markNotStarted(true)}>Отменить отметку</button>
+      </div>}
+    </div>
+    <div ref={calendar} tabIndex={-1} role="region" aria-label="Календарь цикла"><Month selected={selected} onSelect={setSelected} marks={marks} followNavigation/></div>
+    <div className="card cycle-day-detail">
+      <div><strong>{cycleDate(selected)}</strong><small>{marks[selected]?.label || 'Нет отметки о цикле'}</small></div>
+      {selected <= today && <button className="secondary" type="button" onClick={() => openRecording(selected, selectedPeriod)}>
+        {selectedPeriod ? 'Изменить период' : 'Записать начало'}
+      </button>}
+    </div>
+    <section className="card cycle-legend" aria-label="Обозначения календаря">
+      {Object.values(cycleMarks).filter(mark => (showFertility || !['fertile','ovulation'].includes(mark.kind)) && (mark.kind !== 'late' || delay)).map(mark =>
+        <div key={mark.kind}><span className={'cycle-mark ' + mark.kind}/>{mark.label}</div>)}
+      <p>Прогноз приблизительный. Календарь не подтверждает овуляцию и не подходит для контрацепции.</p>
+    </section>
+    <Section title="Прогноз на 6 месяцев" className="cycle-projection">
+      {projections.length ? <div className="card">
+        <p>До {cycleDate(horizon)} · даты пересчитываются после записи нового начала.</p>
+        {delay > 0 && <p>Пока новое начало не записано, следующие даты особенно условны.</p>}
+        {!showFertility && <p>Для указанной длины цикла показываем даты менструаций без оценки овуляции.</p>}
+        <ol>{projections.map(row => <li key={row.start}>
+          <button type="button" className="cycle-projection-row" onClick={() => showInCalendar(row.start)} aria-label={'Открыть в календаре ' + cycleDate(row.start)}>
+            <span className="cycle-mark predicted" aria-hidden="true"/>
+            <span><strong>Месячные: {cycleRange(row.start, row.end > horizon ? horizon : row.end)}</strong>
+              {row.ovulation && row.ovulation >= today && <><small>Ориентировочное окно: {cycleRange(row.fertileStart, row.ovulation)}</small>
+              <small>Предполагаемая овуляция: {cycleDate(row.ovulation)}</small></>}
+            </span><ChevronRight size={17} aria-hidden="true"/>
+          </button>
+        </li>)}</ol>
+      </div> : <div className="card"><Empty>Чтобы увидеть прогноз, запишите начало последних месячных.</Empty></div>}
+    </Section>
+    <Section title="История менструаций" action={<Add onClick={() => periodEditor()}/>}>
       <Rows rows={periods.map(row => ({ ...row, title: dayLabel(row.start) }))} edit={periodEditor}
         remove={row => actions.remove(keys.periods, row)} detail={row => row.end ? 'До ' + dayLabel(row.end) : 'Дата окончания не указана'}/>
     </Section>

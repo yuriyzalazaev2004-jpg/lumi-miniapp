@@ -2,7 +2,7 @@ export const keys = {
   items: 'lumi-items', habits: 'lumi-habits-v1', goals: 'lumi-goals-v1',
   catalog: 'lumi-kitchen-catalog-v1', shopping: 'lumi-kitchen-shopping-v1',
   meals: 'lumi-kitchen-plans-v1', periods: 'lumi-cycle-periods-v1',
-  cycleSettings: 'lumi-cycle-settings-v1', cycleNotes: 'lumi-cycle-notes-v1',
+  cycleSettings: 'lumi-cycle-settings-v1', cycleNotes: 'lumi-cycle-notes-v1', cycleChecks: 'lumi-cycle-confirmations-v1',
   reminders: 'lumi-reminder-settings-v1',
 };
 

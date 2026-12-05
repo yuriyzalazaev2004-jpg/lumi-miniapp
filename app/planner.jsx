@@ -26,10 +26,12 @@ export function Month({ selected, onSelect, marks = {}, followNavigation = false
       {Array.from({ length: days }, (_, index) => {
         const day = shift(month, index - offset);
         const mark = dayMark(day);
+        const markLabel = typeof mark === 'string' ? mark : mark?.label;
+        const markKind = typeof mark === 'string' ? (mark === 'Прогноз' ? 'predicted' : '') : mark?.kind;
         return <button key={day} aria-pressed={selected === day} aria-current={day === dayKey() ? 'date' : undefined}
-          aria-label={dayLabel(day, { day: 'numeric', month: 'long', year: 'numeric' }) + (mark ? ' · ' + mark : '')}
+          aria-label={dayLabel(day, { day: 'numeric', month: 'long', year: 'numeric' }) + (markLabel ? ' · ' + markLabel : '')}
           className={day.slice(0, 7) === month.slice(0, 7) ? '' : 'outside'} onClick={() => onSelect(day)}>
-          {Number(day.slice(-2))}{mark && <i className={mark === 'Прогноз' ? 'predicted' : ''}/>}</button>;
+          {Number(day.slice(-2))}{markLabel && <i className={markKind || undefined} aria-hidden="true"/>}</button>;
       })}</div>
   </div>;
 }
