@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { AlertCircle, BookOpen, CalendarDays, Check, ChefHat, ChevronRight, Clock3, Package, Refrigerator, ShoppingBasket, Users } from 'lucide-react';
 import KitchenArt from './kitchen-art.jsx';
-import { mealOrder, mealRanking, portionEnergy } from './food-guide.js';
-import { FOOD_NUTRITION, RUSSIAN_RECIPES } from '../recipes-ru.js';
+import { mealOrder, mealRanking, matchesRecipe, portionEnergy } from './food-guide.js';
+import { RECIPE_NUTRITION, RECIPE_CATALOG } from '../recipes-more.js';
 import { dayLabel, keys, kindOf, list, shift, titleOf, uid, when } from './model.js';
 import { field, required } from './records.js';
 import { Add, Dialog, Heading, Rows, Section, Tabs } from './ui.jsx';
@@ -16,11 +16,11 @@ const categories = {
   'Овощи и зелень': 'Картофель|Огурцы|Помидоры|Морковь|Свёкла|Лук|Чеснок|Капуста|Тыква|Брокколи|Болгарский перец|Укроп|Петрушка|Кабачки|Баклажаны|Шпинат|Сельдерей',
   'Фрукты и ягоды': 'Яблоки|Груши|Бананы|Лимон|Клубника|Черника|Апельсины|Авокадо|Виноград',
   'Молочные и яйца': 'Яйца|Молоко|Сыр|Творог|Сметана|Сливочное масло|Йогурт|Кефир|Сливки|Моцарелла',
-  'Мясо и рыба': 'Курица|Говядина|Фарш|Рыба|Колбаса варёная|Сосиски|Ветчина|Индейка|Лосось|Тунец|Креветки',
-  'Крупы и бакалея': 'Рис|Гречка|Овсянка|Перловка|Манка|Манная крупа|Мука|Макароны|Фасоль|Чечевица|Нут|Булгур|Киноа|Хлеб',
+  'Мясо и рыба': 'Курица|Говядина|Фарш|Рыба|Колбаса варёная|Сосиски|Ветчина|Индейка|Лосось|Тунец|Тунец консервированный|Креветки',
+  'Крупы и бакалея': 'Рис|Гречка|Овсянка|Перловка|Манка|Манная крупа|Мука|Макароны|Фасоль|Чечевица|Нут|Булгур|Киноа|Хлеб|Красная чечевица|Нут консервированный|Лаваш|Арахисовая паста|Соевый соус|Тофу',
 };
 const byName = Object.fromEntries(Object.entries(categories).flatMap(([category, products]) => products.split('|').map(name => [name, category])));
-const products = [...new Set([...Object.keys(byName), ...Object.keys(FOOD_NUTRITION), ...RUSSIAN_RECIPES.flatMap(recipe => recipe.parts.map(part => part.name))])]
+const products = [...new Set([...Object.keys(byName), ...Object.keys(RECIPE_NUTRITION), ...RECIPE_CATALOG.flatMap(recipe => recipe.parts.map(part => part.name))])]
   .sort((a, b) => a.localeCompare(b, 'ru'));
 const normalize = value => String(value || '').trim().toLowerCase().replaceAll('ё', 'е');
 const categoryOf = name => Object.hasOwn(byName, name) ? byName[name] : 'Прочее';
@@ -70,8 +70,8 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
   }
   const expiring = fridge.filter(row => row.expiry && row.expiry <= shift(today, 3));
   const expiryLabel = row => !row.expiry ? '' : row.expiry < today ? 'Просрочен' : row.expiry === today ? 'Годен до сегодня' : '';
-  const ranked = RUSSIAN_RECIPES.filter(recipe => match(recipe.name) && (!meal || recipe.meal === meal))
-    .map(recipe => ({ recipe, missing: missingParts(recipe).length, energy:portionEnergy(recipe,FOOD_NUTRITION) }))
+  const ranked = RECIPE_CATALOG.filter(recipe => matchesRecipe(recipe, query) && (!meal || recipe.meal === meal))
+    .map(recipe => ({ recipe, missing: missingParts(recipe).length, energy:portionEnergy(recipe,RECIPE_NUTRITION) }))
     .filter(row => !onlyReady || row.missing === 0)
     .sort((a, b) => a.missing - b.missing || a.recipe.minutes - b.recipe.minutes);
   const shownStock = (onlyExpiring ? expiring : fridge).filter(row => match(titleOf(row)) && (!category || row.category === category))
@@ -139,7 +139,7 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
     <div className="k-hero"><Heading title="Моя кухня" subtitle="Дом и быт" icon={ChefHat}/>
       <p>Что есть дома, что купить и что приготовить.</p>
       <div className="k-stats" role="group" aria-label="Раздел кухни">{[['fridge', fridge.length, 'Холодильник', 'В запасах'], ['shopping', pending.length, 'Список покупок', 'Докупить'],
-        ['recipes', RUSSIAN_RECIPES.length, 'Рецепты', 'В каталоге'], ['plan', upcoming.length, 'Меню', 'Запланировано']].map(([key,count,label,caption]) =>
+        ['recipes', RECIPE_CATALOG.length, 'Рецепты', 'В каталоге'], ['plan', upcoming.length, 'Меню', 'Запланировано']].map(([key,count,label,caption]) =>
         <button key={key} type="button" aria-label={label} aria-pressed={mode===key} onClick={()=>choose(key)}>
           <KitchenArt kind={key}/><span><strong>{label}</strong><small>{caption}: {count}</small></span><ChevronRight size={16}/>
         </button>)}</div>
@@ -180,7 +180,7 @@ export default function Kitchen({ store, items, actions, today, kitchenMode }) {
       {purchased.length > 0 && <Section className="k-purchased" title={'Уже куплено · ' + purchased.length}>{shoppingRows(purchased)}</Section>}
     </>}
     {mode === 'recipes' && <>
-      <div className="filters k-filters"><label>Поиск рецептов<input type="search" placeholder="Название блюда" value={query} onChange={event => setQuery(event.target.value)}/></label>
+      <div className="filters k-filters"><label>Поиск рецептов<input type="search" placeholder="Блюдо или ингредиент" value={query} onChange={event => setQuery(event.target.value)}/></label>
         <label>Приём пищи<select value={meal} onChange={event => setMeal(event.target.value)}><option value="">Любой</option>
           {mealTypes.map(value => <option key={value}>{value}</option>)}</select></label></div>
       <Section title="Подбор по цели" className="card k-nutrition">

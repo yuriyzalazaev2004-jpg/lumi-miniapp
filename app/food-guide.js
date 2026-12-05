@@ -18,3 +18,10 @@ export function mealRanking(rows,goal) {
   const score=value=>!Number.isFinite(value)?Infinity:goal==='lighter'?value:goal==='heartier'?-value:Math.abs(value-mid);
   return [...rows].sort((a,b)=>score(a.energy)-score(b.energy)||a.missing-b.missing||a.recipe.minutes-b.recipe.minutes);
 }
+
+export function matchesRecipe(recipe, query) {
+  const clean = value => String(value ?? '').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+  const words = clean(query).match(/[\p{L}\p{N}]+/gu) || [];
+  const fields = [recipe.name, ...recipe.parts.map(part => part.name)].map(clean);
+  return words.every(word => fields.some(field => field.includes(word)));
+}
