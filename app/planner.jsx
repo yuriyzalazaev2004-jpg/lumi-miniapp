@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Bell, Cake, CalendarDays, Check, ChevronLeft, ChevronRight, Circle, Dumbbell, ListTodo, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
 import { asDate, dayKey, dayLabel, doneOn, keys, kindOf, list, occurrence, repeats, shift, when } from './model.js';
-import { Add, Heading, IconButton, Tabs } from './ui.jsx';
+import { Add, Heading, IconButton, Tabs, TaskIcon, timeRange } from './ui.jsx';
 import { reminderOptions, timedReminderKey } from './timed-reminders.js';
 import './planner-polish.css';
 
@@ -98,9 +98,9 @@ export function Schedule({ items, actions, selected, store, showAdd = true, titl
           {kind === 'task'
             ? <IconButton icon={done ? Check : Circle} label={(done ? 'Снять отметку: ' : 'Отметить выполнение: ') + row.title}
                 className="icon-button planner-check" aria-pressed={done} onClick={() => toggle(row)}/>
-            : <span className="planner-kind-icon" aria-hidden="true"><Icon size={16}/></span>}
+            : <span className="planner-kind-icon" aria-hidden="true"><TaskIcon row={row} fallback={Icon}/></span>}
           <div className="planner-slot-copy">
-            <small>{kindName}</small><strong>{row.title}</strong>{rowDetail(row) && <p>{rowDetail(row)}</p>}
+            <small>{kindName}{row.endTime && row.time ? ' · '+timeRange(row):''}</small><strong>{kind === 'task' && row.taskIcon && <TaskIcon row={row}/>} {row.title}</strong>{rowDetail(row) && <p>{rowDetail(row)}</p>}
           </div>
           <div className="planner-slot-actions">
             <IconButton icon={Pencil} label={'Изменить: ' + row.title} onClick={() => actions.itemRows.edit(row)}/>
@@ -123,7 +123,7 @@ function WeekOverview({ selected, setSelected, items }) {
       const rows = onDay(items, day);
       return <button key={day} onClick={() => setSelected(day)} aria-pressed={selected === day}>
         <span className="planner-week-date"><small>{dayLabel(day, { weekday: 'short' })}</small><strong>{Number(day.slice(-2))}</strong></span>
-        <span className="planner-week-items">{rows.length ? rows.slice(0, 2).map(row => <span key={row.id}>{row.time && <time dateTime={row.time}>{row.time}</time>}{row.title}</span>)
+        <span className="planner-week-items">{rows.length ? rows.slice(0, 2).map(row => <span key={row.id}>{row.time && <time dateTime={row.time}>{timeRange(row)}</time>}{row.title}</span>)
           : <small>Свободно</small>}
           {rows.length > 2 && <small>Ещё {rows.length - 2}</small>}</span>
         <ChevronRight size={16}/>
@@ -146,7 +146,7 @@ function UpcomingTasks({ items, today, setSelected }) {
     <div className="section-head"><h2>Предстоящие задачи</h2></div>
     <ul className="planner-upcoming-grid">{upcoming.map(row => <li key={row.id}>
       <button className="card" onClick={() => setSelected(row.date)}>
-        <span className="planner-upcoming-date"><ListTodo size={16}/>{dayLabel(row.date)}{row.time ? ' · ' + row.time : ''}</span>
+        <span className="planner-upcoming-date"><TaskIcon row={row}/>{dayLabel(row.date)}{row.time ? ' · ' + timeRange(row) : ''}</span>
         <strong>{row.title}</strong><ArrowUpRight size={15} className="planner-upcoming-arrow"/>
       </button>
     </li>)}</ul>
