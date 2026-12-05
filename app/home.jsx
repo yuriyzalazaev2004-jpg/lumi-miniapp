@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, CalendarDays, ChevronRight, ChartNoAxesColumn, ChefHat, Clock3, Flame, Search, Target, Wallet } from 'lucide-react';
 import { dayLabel, doneOn, kindOf, money, occurrence, repeats, shift, titleOf, total, when } from './model.js';
-import { Rows, Section } from './ui.jsx';
+import { Rows, Section, TaskIcon, timeRange } from './ui.jsx';
 import { Schedule, Week } from './planner.jsx';
 import { DailyOrbit } from './orbit.jsx';
 import { ProfileAvatar } from './profile-card.jsx';
@@ -41,7 +41,7 @@ export default function Home({ user, profile, items, habits, meals, today, navig
       <label className="home-search-input"><Search size={18}/><input aria-label="Поиск по задачам и событиям" type="search" placeholder="Поиск по задачам и событиям" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       {needle && <section className="card home-search-results" aria-label="Результаты поиска">
         {results.length?results.map(row=><button type="button" key={row.id} onClick={()=>navigate('calendar',row.date)}>
-          <span>{titleOf(row)}</span><small>{dayLabel(row.date)}{row.time?' · '+row.time:''}</small><ArrowUpRight size={14}/></button>):<p>Ничего не найдено</p>}
+          <span>{titleOf(row)}</span><small>{dayLabel(row.date)}{row.time?' · '+timeRange(row):''}</small><ArrowUpRight size={14}/></button>):<p>Ничего не найдено</p>}
       </section>}
     </div>
     <section className="home-mission signature-mission" aria-label="План на сегодня">
@@ -55,8 +55,8 @@ export default function Home({ user, profile, items, habits, meals, today, navig
       <div className="mission-week"><Week selected={today} active={day=>planned(day).some(r=>!doneOn(r,day))} onSelect={day=>navigate('calendar',day)}/></div>
     </section>
     {featured && <button className="card home-upnext" onClick={()=>navigate('calendar',featured.date)}>
-      <span className="glyph"><CalendarDays size={20}/></span><span className="event-copy"><small>Ближайшее событие</small><strong>{titleOf(featured)}</strong></span>
-      <span className="signature-event-time"><Clock3 size={13}/>{featured.date===today&&featured.time ? featured.time : dayLabel(featured.date)}</span><ChevronRight size={17} aria-hidden="true"/>
+      <span className="glyph"><TaskIcon row={featured} fallback={CalendarDays} size={20}/></span><span className="event-copy"><small>Ближайшее событие</small><strong>{titleOf(featured)}</strong></span>
+      <span className="signature-event-time"><Clock3 size={13}/>{featured.date===today&&featured.time ? timeRange(featured) : dayLabel(featured.date)}</span><ChevronRight size={17} aria-hidden="true"/>
     </button>}
     <div className="split dashboard home-insights">
       <button className="card home-tile cash" onClick={()=>navigate('finance')}><span className="glyph mint"><Wallet size={19}/></span><ArrowUpRight className="tile-arrow" size={16} aria-hidden="true"/>
@@ -76,7 +76,7 @@ export default function Home({ user, profile, items, habits, meals, today, navig
     <Section title="Меню на сегодня" action={<button className="link" onClick={()=>navigate('kitchen')}>Кухня <ArrowUpRight size={14}/></button>}><Rows rows={meals.filter(row=>row.date===today)} detail={row=>row.meal}
       empty="На сегодня блюда не запланированы."/></Section>
     <Section title="Ближайшие события"><Rows rows={events.slice(0,5)}
-      detail={row=>[dayLabel(row.date),row.time].filter(Boolean).join(' · ')} empty="В ближайшие 30 дней событий нет."/></Section>
+      leading={row=><TaskIcon row={row} fallback={CalendarDays}/>} detail={row=>[dayLabel(row.date),timeRange(row)].filter(Boolean).join(' · ')} empty="В ближайшие 30 дней событий нет."/></Section>
     <Section title="Предстоящие платежи" action={<button className="link" onClick={()=>navigate('subscriptions')}>Платежи <ArrowUpRight size={14}/></button>}><Rows rows={upcoming(['subscription']).slice(0,5)}
       detail={row=>dayLabel(row.date)} amount={row=>money(row.amount)} empty="В ближайшие 30 дней платежей нет."/></Section>
   </div>;
