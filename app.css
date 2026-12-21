@@ -278,3 +278,35 @@ textarea { resize: vertical; min-height: 75px; }
 .chart-summary strong { grid-column: 2; overflow-wrap: anywhere; font-size: clamp(.78rem, 3.5vw, 1.05rem); }
 .row-mark { display: grid; place-items: center; width: 27px; height: 29px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex-shrink: 0; }
 @media (max-width: 350px) { .row-mark { display: none; } }
+
+
+/* Keep calendar and record editors within the mobile WebView. */
+.shell, .shell > main, .planner-screen, .planner-screen > *,
+.planner-period, .planner-entries, .planner-upcoming {
+  min-width: 0;
+  max-width: 100%;
+}
+.planner-screen, .planner-period, .planner-entries,
+.sheet-body, .form, .form > label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-body, .form, .form > *, .form > label > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.form :is(input:not([type="hidden"]), textarea, select) {
+  width: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.form textarea { overflow-wrap: anywhere; }
+.sheet.sheet { overflow-x: hidden; overflow-y: auto; }
+.sheet-body :is(h2, p), .planner-slot-copy, .planner-upcoming-grid strong {
+  overflow-wrap: anywhere;
+}
+.sheet-body .section-head > h2 { min-width: 0; }
+.sheet-body .section-head > .icon-button { flex-shrink: 0; }
+@media (max-width: 480px) {
+  .sheet.sheet { max-height: calc(min(100dvh, var(--tg-viewport-height, 100dvh)) - var(--safe-top, 0px) - 10px); }
+  .form > .primary { width: 100%; white-space: normal; }
+}
