@@ -84,7 +84,8 @@ export function Journal({ page, items, actions, store, today }) {
 export const defaultReminder = { enabled: false, time: '09:00', daysBefore: 1 };
 export function useReminders({ auth, tg, items, habits, settings, today, sync }) {
   const [status, setStatus] = useState('');
-  const encoded = JSON.stringify(settings);
+  // Reminder delivery does not need finance preferences or category/budget details.
+  const encoded = JSON.stringify({enabled:settings.enabled,time:settings.time,daysBefore:settings.daysBefore});
   const source = JSON.stringify(items);
   const habitSource = JSON.stringify(habits);
   useEffect(() => {

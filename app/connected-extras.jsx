@@ -1,6 +1,8 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { Award, Copy, RefreshCw, UsersRound } from 'lucide-react';
 import { connectedApi } from './connected-api.js';
+import { createReminderQueue } from './reminder-queue.js';
+import { savingsReminderJobs } from './finance-core.js';
 import { dayLabel, keys } from './model.js';
 import { scheduledReminders, reminderOptions, timedReminderKey } from './timed-reminders.js';
 import { Dialog, Section } from './ui.jsx';
@@ -44,29 +46,30 @@ export function useCloudProfile(initData,store){
   return {save,status};
 }
 
-export function useTimedTelegram({initData,sync,items,settings,today}){
+export function useTimedTelegram({initData,sync,items,goals=[],settings,today}){
   const [status,setStatus]=useState('');
-  const lastSent=useRef('');
+  const queue=useMemo(()=>createReminderQueue(snapshot=>connectedApi(snapshot.initData,'reminders_replace',{enabled:snapshot.enabled,jobs:snapshot.jobs}),
+    (error,result,snapshot)=>setStatus(error?(error.message||'Не удалось сохранить уведомления.'):
+      snapshot.enabled?`В общей очереди: ${result.count} уведомлений на ближайшие 60 дней (не более 300). Откройте чат бота и разрешите уведомления.`:'Уведомления по времени в Telegram отключены.')),[]);
+  useEffect(()=>()=>queue.stop(),[queue]);
   const offset=Number(settings.timedOffset)||0;
-  const enabled=settings.timedTelegram===true&&offset>0;
+  const taskEnabled=settings.timedTelegram===true&&offset>0;
+  const goalEnabled=goals.some(g=>g.reminder?.channel==='telegram'&&g.reminder.frequency!=='off');
+  const enabled=taskEnabled||goalEnabled;
+  const goalsSource=JSON.stringify(goals);
   const itemsSource=JSON.stringify(items);
-  const hasSetting=typeof settings.timedTelegram==='boolean';
-  const encoded=useMemo(()=>JSON.stringify(enabled?scheduledReminders(JSON.parse(itemsSource),new Date(),offset):[]),
-    [enabled,itemsSource,offset,today]);
+  const hasSetting=typeof settings.timedTelegram==='boolean'||settings.savingsRemindersManaged===true;
+  const encoded=useMemo(()=>JSON.stringify([...(taskEnabled?scheduledReminders(JSON.parse(itemsSource),new Date(),offset):[]),...savingsReminderJobs(JSON.parse(goalsSource),new Date())].sort((a,b)=>a.due_at.localeCompare(b.due_at)).slice(0,300)),
+    [taskEnabled,itemsSource,goalsSource,offset,today]);
   useEffect(()=>{
-    if(!initData||!hasSetting||sync!=='synced')return;
-    const version=initData+'|'+enabled+'|'+encoded;
-    if(lastSent.current===version)return;
-    let live=true;
+    if(!initData||!hasSetting||sync!=='synced'){queue.pause();return;}
     setStatus('Сохраняю настройки в Telegram…');
-    const timer=setTimeout(()=>{
-      connectedApi(initData,'reminders_replace',{enabled,jobs:JSON.parse(encoded)}).then(({count})=>{
-        lastSent.current=version;
-        if(live)setStatus(enabled?`Запланировано уведомлений: ${count}. Откройте чат бота и разрешите уведомления.`:'Уведомления по времени в Telegram отключены.');
-      }).catch(e=>{if(live)setStatus(e.message||'Не удалось сохранить уведомления.');});
-    },500);
-    return()=>{live=false;clearTimeout(timer);};
-  },[initData,sync,enabled,hasSetting,encoded]);
+    const snapshot={version:initData+'|'+enabled+'|'+encoded,initData,enabled,jobs:JSON.parse(encoded)};
+    const timer=setTimeout(()=>queue.publish(snapshot),500);
+    // Retry an unavailable service without requiring a settings change.
+    const retry=setInterval(()=>queue.publish(snapshot),30000);
+    return()=>{clearTimeout(timer);clearInterval(retry);};
+  },[initData,sync,enabled,hasSetting,encoded,queue]);
   return hasSetting?status:'';
 }
 

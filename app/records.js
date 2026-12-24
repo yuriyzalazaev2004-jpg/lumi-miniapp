@@ -1,3 +1,5 @@
+import { savingsEditor } from './savings-actions.js';
+import { cents, financeCategories, validDate } from './finance-core.js';
 import { dayKey, keys, kindOf, list, titleOf, uid } from './model.js';
 
 export const names = {
@@ -7,7 +9,7 @@ export const names = {
 export const field = (name, label, type, extra) => ({ name, label, type, ...extra });
 export const required = (name, label, type, extra) => field(name, label, type, { required: true, ...extra });
 const amount = required('amount', 'Сумма, ₽', 'number', { min: 0.01, step: 0.01 });
-const categories = ['Продукты', 'Дом', 'Транспорт', 'Здоровье', 'Досуг', 'Работа', 'Прочее'];
+const categories = financeCategories;
 
 export function actions(store, setEditor, setError) {
   function attempt(work) {
@@ -41,7 +43,7 @@ export function actions(store, setEditor, setError) {
     const fields = [required('title', kind === 'birthday' ? 'Имя' : 'Название'), required('date', 'Дата', 'date')];
     if (finance) fields.push(amount);
     if (kind === 'debt') fields.push(field('counterparty', 'Кому / от кого'), field('paid', 'Уже погашено, ₽', 'number', { min: 0, step: 0.01 }));
-    if (['income', 'expense'].includes(kind)) fields.push(field('category', 'Категория', 'text', { list: 'finance-categories' }));
+    if (['income', 'expense'].includes(kind)) fields.push(field('category', 'Категория', 'text', { list: kind === 'income' ? 'income-categories' : 'finance-categories' }));
     if (['subscription', 'task', 'event', 'sport'].includes(kind)) fields.push(field('repeat', 'Повтор', null, {
       options: [['', 'Один раз'], ['daily', 'Каждый день'], ['weekly', 'Каждую неделю'], ['monthly', 'Каждый месяц'], ['yearly', 'Каждый год']],
     }));
@@ -53,6 +55,7 @@ export function actions(store, setEditor, setError) {
       initial: { ...initial, kind }, original, fields,
       validate: row => {
         row.kind = kind;
+        if(finance){if(cents(row.amount)<=0||!validDate(row.date))throw new Error('Проверьте сумму и дату операции.'); row.amount=cents(row.amount)/100;}
         if (row.endTime && (!row.time || row.endTime <= row.time)) throw new Error('Время окончания должно быть позже времени начала.');
         if (kind === 'debt' && Number(row.paid) > row.amount) throw new Error('Погашенная сумма превышает долг.');
       } });
@@ -62,12 +65,18 @@ export function actions(store, setEditor, setError) {
       initial: { dates: [], ...original }, original, fields: [required('title', 'Название')] });
   }
   function goal(original, defaultType = 'personal') {
+    if((original&&original.goalType!=='personal')||(!original&&defaultType==='savings')) return savingsEditor({setEditor,upsert},store,original);
     edit(keys.goals, { title: original ? 'Изменить цель' : 'Новая цель', original,
       initial: { goalType: original ? 'savings' : defaultType, amount: 0, ...original },
       fields: [required('title', 'Название'), field('goalType', 'Тип цели', null, { options: [['personal', 'Личная'], ['savings', 'Накопления']] }),
         required('target', 'Целевое значение', 'number', { min: 0.01, step: 0.01 }),
         required('amount', 'Текущее значение', 'number', { min: 0, step: 0.01 }),
-        field('date', 'Срок', 'date'), field('notes', 'Заметка', 'textarea')] });
+        field('date', 'Срок', 'date'), field('notes', 'Заметка', 'textarea')], validate:row=>{
+          if(row.goalType==='savings'){
+            if(!validDate(row.date))throw new Error('Для накопления укажите срок.');
+            row.financeVersion=2;row.openingBalanceCents=Math.max(0,cents(row.amount));row.contributions=[];
+          }
+        } });
   }
   return { item, habit, goal, edit, upsert, remove, toggle, attempt, setEditor,
     itemRows: { edit: row => item(kindOf(row), row), remove: row => remove(keys.items, row) } };

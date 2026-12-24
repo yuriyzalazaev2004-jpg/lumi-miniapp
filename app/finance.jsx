@@ -1,3 +1,7 @@
+import Savings from './savings.jsx';
+import { FinanceSettings, Insights, MonthlyReport } from './finance-insights.jsx';
+import { monthRange, progressPercent, percentLabel } from './finance-core.js';
+import './finance-system.css';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleDollarSign, Clock3, Plus, Search, Target, Wallet } from 'lucide-react';
 import { asDate, dayKey, dayLabel, kindOf, money, shift, titleOf, total, when } from './model.js';
@@ -125,7 +129,9 @@ function Breakdown({ expenses }) {
   </div> : <Empty>В этом периоде нет расходов.</Empty>;
 }
 
-export default function Finance({ items, goals, actions, navigate, today }) {
+export default function Finance(props) {
+  const {items,goals,actions,navigate,today,reminderSettings,store}=props;
+  const [view,setView]=useState('overview');
   const [period, setPeriod] = useState('month');
   const [start, setStart] = useState(shift(today, -29));
   const [end, setEnd] = useState(today);
@@ -133,7 +139,7 @@ export default function Finance({ items, goals, actions, navigate, today }) {
   const [query, setQuery] = useState('');
   const yearStart = asDate(today);
   yearStart.setFullYear(yearStart.getFullYear() - 1);
-  const from = period === 'custom' ? start : period === 'year' ? shift(dayKey(yearStart), 1) : shift(today, period === 'week' ? -6 : -29);
+  const from = period === 'custom' ? start : period === 'year' ? shift(dayKey(yearStart), 1) : period === 'week' ? shift(today,-6) : monthRange(today.slice(0,7)).start;
   const to = period === 'custom' ? end : today;
   const valid = from && to && from <= to;
   const transactions = items.filter(row => ['income', 'expense'].includes(kindOf(row)))
@@ -155,11 +161,12 @@ export default function Finance({ items, goals, actions, navigate, today }) {
   });
   const history = [...sliced].reverse().filter(row => (filter === 'all' || kindOf(row) === filter) &&
     [titleOf(row), row.category, row.notes].some(value => String(value || '').toLowerCase().includes(query.toLowerCase().trim())));
-  const allBalance = income(transactions) - expense(transactions);
+  const settled=transactions.filter(row=>row.date<=today);
+  const allBalance = income(settled) - expense(settled);
   const savings = goals.filter(goal => goal.goalType !== 'personal');
   const saved = total(savings);
   const target = savings.reduce((sum, goal) => sum + Math.max(0, Number(goal.target) || 0), 0);
-  const accumulatedPercent = target > 0 ? Math.max(0, Math.min(100, Math.round(saved / target * 100))) : 0;
+  const accumulatedPercent = progressPercent(saved, target);
   const openDebts = items.filter(row => kindOf(row) === 'debt' && Number(row.amount) > (Number(row.paid) || 0)).length;
   const payments = items.filter(row => kindOf(row) === 'subscription').length;
   const historyByDate = history.reduce((days, row) => {
@@ -171,24 +178,33 @@ export default function Finance({ items, goals, actions, navigate, today }) {
 
   return <div className="flow lumi-finance">
     <Heading title="Финансы" subtitle="Личные деньги" icon={Wallet}/>
+    <Tabs options={[["overview","Обзор"],["savings","Цели"],["history","Операции"],["settings","Бюджет"]]} value={view} onChange={setView} label="Раздел финансов"/>
+    {view==='savings'&&<Savings {...props}/>}
+    {view==='settings'&&<FinanceSettings {...props} settings={reminderSettings}/>}
+    {view==='overview'&&<>
     <div className="lf-overview">
-      <section className="lf-balance" aria-label="Общий баланс">
+      <section className="lf-balance" aria-label="Баланс по операциям">
         <Wallet className="lf-watermark" size={140} strokeWidth={1} aria-hidden="true"/>
-        <div className="lf-topline"><span className="lf-icon"><Wallet size={19}/></span><span>Общий баланс</span></div>
+        <div className="lf-topline"><span className="lf-icon"><Wallet size={19}/></span><span>Баланс по операциям</span></div>
         <strong className="lf-figure">{money(allBalance)}</strong>
         <div className="lf-actions">
           <button type="button" className="lf-action lf-action-income" onClick={() => actions.item('income')}><Plus size={19}/> Доход</button>
           <button type="button" className="lf-action lf-action-expense" onClick={() => actions.item('expense')}><ArrowUpRight size={19}/> Расход</button>
         </div>
       </section>
-      <button type="button" className="lf-savings" onClick={() => navigate('goals')}>
+      <button type="button" className="lf-savings" onClick={() => setView('savings')}>
         <div className="lf-topline"><span className="lf-icon"><Target size={19}/></span><span>Накопления</span><ChevronRight className="lf-chevron" size={19}/></div>
         <strong className="lf-figure">{money(saved)}</strong>
-        {target > 0 ? <><div className="lf-progress-meta"><span>Цель {money(target)}</span><strong>{accumulatedPercent}%</strong></div>
+        {target > 0 ? <><div className="lf-progress-meta"><span>Цель {money(target)}</span><strong>{percentLabel(accumulatedPercent)}</strong></div>
           <div className="lf-progress" role="progressbar" aria-label="Прогресс накоплений" aria-valuenow={accumulatedPercent}><i style={{width: accumulatedPercent + '%'}}/></div></>
         : <small>{savings.length ? 'Укажите сумму, чтобы видеть прогресс' : 'Создайте первую финансовую цель'}</small>}
       </button>
     </div>
+    <MonthlyReport items={items} today={today}/>
+    <Insights items={items} goals={goals} today={today} settings={reminderSettings}/>
+    </>}
+    {view==='history'&&<>
+    <div className="saving-actions"><button className="primary" onClick={()=>actions.item('income')}>+ Доход</button><button className="secondary" onClick={()=>actions.item('expense')}>+ Расход</button></div>
     <Section title="Движение денег" className="card lf-panel lf-chart">
       <div className="lf-period">
         <Tabs options={periodOptions} value={period} onChange={setPeriod} label="Период статистики"/>
@@ -231,5 +247,6 @@ export default function Finance({ items, goals, actions, navigate, today }) {
             amount={r => <b className={kindOf(r) === 'expense' ? 'lf-negative' : 'lf-positive'}>{kindOf(r) === 'expense' ? '−' : '+'}{money(r.amount)}</b>}/>
         </div>)}
     </Section>
+    </>}
   </div>;
 }

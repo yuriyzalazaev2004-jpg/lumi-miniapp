@@ -1,0 +1,77 @@
+/* Finance extends LUMI's surfaces and spacing; no separate design system. */
+.saving-system { min-width:0; }
+.finance-note {font-size:.78rem;line-height:1.55;margin:9px 0 15px;}
+.saving-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:13px;}
+.saving-card {padding:18px;border-radius:22px;min-width:0;display:grid;gap:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 4%,var(--surface)),var(--surface));}
+.saving-card h3 {margin:0;}
+.saving-card-top {display:flex;align-items:center;gap:8px;}
+.saving-card-top .icon-button {margin-left:auto;}
+.saving-status {font-size:.7rem; color:var(--muted);}
+.saving-status.complete {color:#329779;}
+.saving-status.late {color:#c47955;}
+.saving-title {display:flex;gap:8px;justify-content:space-between;text-align:left;width:100%;font-size:1.07rem;font-weight:750;overflow-wrap:anywhere;}
+.saving-title svg {flex:none;}
+.saving-amount {display:flex;flex-wrap:wrap;gap:5px 9px;align-items:baseline;}
+.saving-amount strong {font-size:1.6rem;letter-spacing:-.04em;overflow-wrap:anywhere;}
+.saving-amount small {font-size:.77rem;}
+.saving-progress {height:7px;border-radius:9px;background:var(--raised);overflow:hidden;}
+.saving-progress i {display:block;height:100%;background:linear-gradient(90deg,#9b8beb,#6fbaa4);border-radius:inherit;}
+.saving-meta {display:flex;justify-content:space-between;gap:10px;font-size:.73rem;color:var(--muted);}
+.saving-meta b {color:var(--text);}
+.saving-step {display:flex;align-items:center;gap:8px;background:var(--raised);padding:10px;border-radius:12px;font-size:.8rem;}
+.saving-actions {display:flex;gap:8px;flex-wrap:wrap;}
+.saving-actions button {flex:1;min-height:44px;white-space:normal;}
+.saving-empty {text-align:center;display:grid;justify-items:center;gap:8px;padding:32px 20px;}
+.saving-empty>svg {color:var(--accent);}
+.saving-empty h3 {margin-bottom:0;}
+.saving-detail-hero {background:var(--raised);border-radius:20px;padding:20px;display:grid;gap:10px;}
+.saving-detail-hero>strong {font-size:2rem;letter-spacing:-.04em;overflow-wrap:anywhere;}
+.saving-plan {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.saving-plan>div {display:grid;gap:5px;background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:12px 9px;min-width:0;}
+.saving-plan strong {font-size:1rem;overflow-wrap:anywhere;}
+.saving-plan small {font-size:.72rem;}
+.saving-forecast {padding:15px;border-radius:15px;background:var(--raised);}
+.saving-forecast p {font-size:.8rem;line-height:1.6;margin-bottom:0;}
+.saving-ledger {list-style:none;padding:0;margin:0;}
+.saving-ledger li {display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);}
+.saving-ledger li>div {flex:1;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere;}
+.saving-ledger li>svg {color:var(--accent);flex:none;}
+.saving-ledger li small {font-size:.75rem;line-height:1.5;}
+.saving-ledger .voided {opacity:.55;}
+.saving-ledger .voided strong {text-decoration:line-through;}
+.finance-month {display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:18px;}
+.finance-month label {flex:1;max-width:230px;min-width:0;}
+.finance-month input {width:100%;min-width:0;text-align:center;}
+.finance-ledger-summary {display:grid;gap:0;}
+.finance-ledger-summary>div {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:14px 0;border-bottom:1px solid var(--line);align-items:baseline;}
+.finance-ledger-summary strong {font-size:clamp(1.05rem,3.8vw,1.4rem);text-align:right;font-variant-numeric:tabular-nums;}
+.finance-ledger-summary small {grid-column:2;text-align:right;font-size:.73rem;}
+.finance-ledger-summary .positive {color:var(--lf-green-text);}
+.finance-ledger-summary .negative {color:var(--lf-purple-text);}
+.finance-report-chart {display:grid;gap:16px;margin:20px 0;}
+.finance-category-bar>div:first-child {display:flex;gap:10px;align-items:baseline;font-size:.8rem;margin-bottom:7px;}
+.finance-category-bar span {flex:1;min-width:0;overflow-wrap:anywhere;}
+.finance-category-bar small {width:33px;text-align:right;}
+.finance-bar-track {height:8px;border-radius:9px;background:var(--raised);overflow:hidden;}
+.finance-bar-track i {display:block;height:100%;border-radius:inherit;background:var(--category-color);}
+.finance-previous summary {cursor:pointer;font-size:.8rem;color:var(--muted);padding:10px 0;min-height:44px;}
+.finance-previous p {font-size:.8rem;line-height:1.7;}
+.finance-insight {display:flex;gap:11px;padding:14px;border:1px solid var(--line);border-radius:15px;margin-top:10px;background:var(--raised);}
+.finance-insight>svg {flex:none;margin-top:3px;color:var(--accent);}
+.finance-insight p {font-size:.8rem;line-height:1.65;margin:5px 0 0;}
+.finance-insight strong {font-size:.88rem;}
+.finance-insight.warn,.saving-forecast.warn {background:color-mix(in srgb,#daa03f 10%,var(--surface));}
+.finance-insight.danger {background:color-mix(in srgb,#d76f65 10%,var(--surface));border-color:color-mix(in srgb,#d76f65 40%,var(--line));}
+.finance-insights>small {display:block;margin-top:12px;line-height:1.6;}
+.finance-setting-list {list-style:none;padding:0;margin:10px 0;}
+.finance-setting-list li {display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:12px 0;}
+.finance-setting-list li>div {flex:1;min-width:0;display:grid;gap:5px;overflow-wrap:anywhere;}
+.finance-category-chips {display:flex;flex-wrap:wrap;gap:7px;margin:15px 0;}
+.finance-category-chips span {display:flex;align-items:center;gap:6px;background:var(--raised);border:1px solid var(--line);padding:8px 10px;border-radius:10px;font-size:.76rem;}
+.saving-system .section-head {gap:10px;}
+.saving-system .section-head h2 {min-width:0;}
+.saving-system button:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
+@media(max-width:380px){.saving-plan{grid-template-columns:1fr;}.saving-plan>div{grid-template-columns:1fr auto;}.saving-plan>div small:last-child{grid-column:2;}.saving-card{padding:14px;}.finance-ledger-summary>div{font-size:.85rem;}.finance-ledger-summary strong{font-size:1.03rem;}}
+
+.finance-month .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.saving-system .icon-button,.finance-setting-list .icon-button,.finance-month .icon-button{min-width:44px;min-height:44px;}

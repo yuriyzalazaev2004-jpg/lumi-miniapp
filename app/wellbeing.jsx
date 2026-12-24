@@ -1,3 +1,4 @@
+import Savings from './savings.jsx';
 import React, { useRef, useState } from 'react';
 import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Flame, Heart, Pencil, Sparkles, Target, Trash2, Trophy, Wallet } from 'lucide-react';
 import { asDate, dayLabel, keys, list, money, shift, streak, titleOf } from './model.js';
@@ -122,16 +123,14 @@ export function Habits({ habits, store, today, actions }) {
   </div>;
 }
 
-export function Goals({ goals, actions }) {
+export function Goals(props) {
+  const {goals:allGoals,actions}=props;
+  const goals=allGoals.filter(g=>g.goalType==='personal');
   const [detailId,setDetailId]=useState(null);
   const detail=goals.find(row=>row.id===detailId);
-  const completed = goals.filter(goal => Number(goal.target) > 0 && Number(goal.amount) >= Number(goal.target)).length;
-  const savings = goals.filter(row => row.goalType !== 'personal');
   return <div className="flow wb-screen wb-goals"><Heading title="Мои цели" subtitle="Личные цели и накопления" icon={Target}/>
-    <div className="hero finance-hero ledger"><span className="ledger-mark"><Trophy size={96} strokeWidth={1}/></span><small>Всего накоплено</small>
-      <strong>{money(savings.reduce((sum, goal) => sum + (Number(goal.amount) || 0), 0))}</strong>
-      <p>{completed} из {goals.length} целей достигнуто</p><button className="primary goal-create" onClick={()=>actions.goal(null,'savings')}>Создать цель накоплений</button></div>
-    {[[ 'personal', 'Личные цели'], ['savings', 'Накопления']].map(([type, title]) =>
+    <Savings {...props}/>
+    {[[ 'personal', 'Личные цели']].map(([type, title]) =>
       <Section key={type} title={title} action={<Add onClick={() => actions.goal(null, type)}/>}>
         {!goals.some(row => (row.goalType || 'savings') === type) && <div className="card"><Empty>Записей пока нет.</Empty></div>}
         <div className="goal-grid">{goals.filter(row => (row.goalType || 'savings') === type).map(row => {

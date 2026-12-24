@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Bell, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, CircleCheck, Cloud, CloudOff, Grid2X2, House, Moon, Plus, Sparkles, Sun, UserRound, Wallet } from 'lucide-react';
 import { useCloudProfile, useTimedTelegram } from './app/connected-extras.jsx';
 import { localProfileKey } from './app/profile-card.jsx';
+import { dueSavingsReminders, financePreferences, incomeCategories, visibleGoal } from './app/finance-core.js';
 import { dueReminders, timedDismissedKey, timedReminderKey } from './app/timed-reminders.js';
 import { dayKey, dayLabel, keys, list } from './app/model.js';
 import { appearance, tones } from './app/appearance.js';
@@ -154,17 +155,19 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
   const items = list(store.read(keys.items));
   const habits = list(store.read(keys.habits));
   const initData=auth.status==='verified'?tg?.initData:null;
-  const goals=list(store.read(keys.goals));
+  const rawGoals=list(store.read(keys.goals));
+  const goals=rawGoals.map(goal=>visibleGoal(goal,today));
   const meals=list(store.read(keys.meals));
   const reminderSettings={...defaultReminder,...store.read(keys.reminders)};
   const reminderStatus=useReminders({auth,tg,items,habits,settings:reminderSettings,today,sync});
-  const timedStatus=useTimedTelegram({initData,sync,items,settings:reminderSettings,today});
+  const timedStatus=useTimedTelegram({initData,sync,items,goals:rawGoals,settings:reminderSettings,today});
   const cloudProfile=useCloudProfile(initData,store);
   const timing=Number(reminderSettings.timedOffset ?? store.read(timedReminderKey))||0;
-  const timed=dueReminders(items,now,timing,store.read(timedDismissedKey)||{})[0];
+  const dismissed=store.read(timedDismissedKey)||{};
+  const timed=[...dueReminders(items,now,timing,dismissed),...dueSavingsReminders(rawGoals,now,dismissed)][0];
   const dismissTimed=()=>store.update(timedDismissedKey,current=>Object.fromEntries([...Object.entries(current||{}).slice(-99),[timed.key,true]]));
   const profile=store.read(localProfileKey);
-  const props = { user: auth.user, profile, items, habits, goals, meals, today, selected, setSelected, navigate, actions, store };
+  const props = { user: auth.user, profile, items, habits, goals, meals, today, selected, setSelected, navigate, actions, store, initData, reminderSettings, timedStatus, tg };
   let screen;
   switch (page) {
     case 'home': screen = <Home {...props}/>; break;
@@ -196,7 +199,8 @@ function App({ auth, tg, theme, resolved, changeTheme, style, changeStyle }) {
       return <React.Fragment key={key}>{key === 'finance' && <button className="dock-add" aria-label="Быстро добавить" onClick={() => setQuickAdd(true)}><Plus size={23}/></button>}
         <button aria-current={active ? 'page' : undefined} onClick={() => navigate(key)}><Icon size={20}/><span>{label}</span></button></React.Fragment>;
     })}</nav>
-    <datalist id="finance-categories">{categories.map(value => <option value={value} key={value}/>)}</datalist>
+    <datalist id="finance-categories">{[...new Set([...categories,...financePreferences(reminderSettings).categories.filter(c=>c.kind!=='income').map(c=>c.name),...items.filter(i=>i.kind==='expense').map(i=>i.category).filter(Boolean)])].map(value => <option value={value} key={value}/>)}</datalist>
+    <datalist id="income-categories">{[...new Set([...incomeCategories,...financePreferences(reminderSettings).categories.filter(c=>c.kind==='income').map(c=>c.name),...items.filter(i=>i.kind==='income').map(i=>i.category).filter(Boolean)])].map(value => <option value={value} key={value}/>)}</datalist>
     {importOpen && <Dialog title="Перенос локальных записей" close={() => setImportOpen(false)}>
       <p>На этом устройстве есть записи из предыдущей версии LUMI. Переносите их, только если они принадлежат вам.</p>
       <button className="primary" onClick={() => {
