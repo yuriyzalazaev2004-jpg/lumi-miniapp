@@ -111,3 +111,8 @@ test('a failed outdated notification request still sends latest desired state',a
  assert.equal(progressPercent(1000,200000),0.5); assert.equal(percentLabel(0.5),'0,5%'); assert.equal(progressPercent(99999,100000),99.9); assert.equal(progressPercent(100000,100000),100);
  assert.equal(savingsPlan(goal({target:200000,amount:0,openingBalanceCents:0,contributions:[entry('a','2027-01-01',100000)]}),'2027-01-01').percent,0.5);
 });
+
+ test('expense category picker includes standard, custom and legacy values without text keyboard',()=>{
+ const store=memoryStore(); store.values[keys.items]=[{id:'old',kind:'expense',category:'Старая категория'}]; store.values[keys.reminders]={finance:{categories:[{id:'one',name:'Кофе',kind:'expense'},{id:'two',name:'Премия',kind:'income'}]}};
+ let editor; const a=recordActions(store,config=>{editor=config},()=>{}); a.item('expense',null,'2027-01-01');let c=editor.fields.find(f=>f.name==='category'); assert.equal(c.type,null); assert.ok(c.options.some(([key])=>key==='Еда'));assert.ok(c.options.some(([key])=>key==='Кофе'));assert.ok(c.options.some(([key])=>key==='Старая категория'));assert.ok(!c.options.some(([key])=>key==='Премия'));a.item('income',null,'2027-01-01');c=editor.fields.find(f=>f.name==='category');assert.ok(c.options.some(([key])=>key==='Премия'));
+});

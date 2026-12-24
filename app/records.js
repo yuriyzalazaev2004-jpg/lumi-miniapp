@@ -1,5 +1,5 @@
 import { savingsEditor } from './savings-actions.js';
-import { cents, financeCategories, validDate } from './finance-core.js';
+import { cents, financeCategories, financePreferences, incomeCategories, validDate } from './finance-core.js';
 import { dayKey, keys, kindOf, list, titleOf, uid } from './model.js';
 
 export const names = {
@@ -43,7 +43,12 @@ export function actions(store, setEditor, setError) {
     const fields = [required('title', kind === 'birthday' ? 'Имя' : 'Название'), required('date', 'Дата', 'date')];
     if (finance) fields.push(amount);
     if (kind === 'debt') fields.push(field('counterparty', 'Кому / от кого'), field('paid', 'Уже погашено, ₽', 'number', { min: 0, step: 0.01 }));
-    if (['income', 'expense'].includes(kind)) fields.push(field('category', 'Категория', 'text', { list: kind === 'income' ? 'income-categories' : 'finance-categories' }));
+    if (['income', 'expense'].includes(kind)) {
+      const preferred=financePreferences(store.read(keys.reminders)).categories.filter(c=>c.kind===kind).map(c=>c.name);
+      const existing=list(store.read(keys.items)).filter(row=>kindOf(row)===kind).map(row=>row.category);
+      const options=[...new Set([...(kind==='income'?incomeCategories:financeCategories),...preferred,...existing,original?.category].filter(Boolean))];
+      fields.push(field('category','Категория',null,{options:[['','Выберите категорию'],...options.map(name=>[name,name])],required:!original}));
+    }
     if (['subscription', 'task', 'event', 'sport'].includes(kind)) fields.push(field('repeat', 'Повтор', null, {
       options: [['', 'Один раз'], ['daily', 'Каждый день'], ['weekly', 'Каждую неделю'], ['monthly', 'Каждый месяц'], ['yearly', 'Каждый год']],
     }));
