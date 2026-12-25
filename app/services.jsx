@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Award, Bell, Cake, ChartNoAxesColumn, ChefHat, CheckCheck, ChevronRight, Dumbbell, Flame, Grid2X2, HandCoins, Heart, Repeat2, Search, ShieldCheck, Target, UserRound } from 'lucide-react';
 import { adminApi } from '../lumi-admin.js';
 import { AdvertisingPanel, RankingPanel } from './connected-panels.jsx';
-import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, repeats, shift, streak, when } from './model.js';
+import { dayLabel, doneOn, keys, kindOf, list, money, occurrence, completedDays, repeats, shift, streak, when } from './model.js';
 import { field, required } from './records.js';
 import { FriendsChallenges, TimedPreferences } from './connected-extras.jsx';
 import ProfileCard from './profile-card.jsx';
@@ -50,7 +50,7 @@ export function Journal({ page, items, actions, store, today }) {
     actions.attempt(() => store.update(keys.items, value => list(value).map(item => {
       if (item.id !== row.id) return item;
       if (!repeats(item)) return { ...item, done: !item.done };
-      const dates = item.completedDates || [];
+      const dates = completedDays(item);
       return { ...item, done: item.date === date ? false : item.done,
         completedDates: doneOn(item, date) ? dates.filter(day => day !== date) : [...dates, date] };
     })));

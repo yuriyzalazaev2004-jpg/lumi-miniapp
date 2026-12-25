@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { merge } from '../cloud-sync.js';
-import { occurrence, streak } from '../app/model.js';
+import { occurrence, streak, doneOn, completedDays } from '../app/model.js';
 
 test('recurring month-end payments keep their original billing day', () => {
   const item = { kind: 'subscription', date: '2024-01-31', repeat: 'monthly' };
@@ -33,4 +33,16 @@ test('metadata object merge only uses own keys', () => {
   assert.equal(Object.getPrototypeOf(result), null);
   assert.equal(result.__proto__.flag, true);
   assert.equal({}.flag, undefined);
+});
+
+test('legacy payment completion data cannot crash the recurring payments journal', () => {
+  const row = { kind: 'subscription', date: '2026-12-01', repeat: 'monthly', completedDates: {'2026-12-01':true, '2027-01-01':false} };
+  assert.deepEqual(completedDays(row), ['2026-12-01']);
+  assert.equal(doneOn(row, '2026-12-01'), true);
+  assert.ok(!doneOn(row, '2027-01-01'));
+  assert.ok(!doneOn({...row, completedDates: 42}, '2027-01-01'));
+  assert.equal(doneOn({...row, completedDates: '2027-01-01'}, '2027-01-01'), true);
+  assert.equal(occurrence({...row, date: {}}, '2026-12-26'), '');
+  assert.equal(occurrence({...row, date: 'broken'}, '2026-12-26'), '');
+  assert.equal(occurrence(row, '2026-12-26'), '2027-01-01');
 });

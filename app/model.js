@@ -34,10 +34,18 @@ export function kindOf(row) {
   return 'task';
 }
 export const repeats = row => ['daily', 'weekly', 'monthly', 'yearly'].includes(row.repeat);
+export function completedDays(row) {
+  const value = row.completedDates;
+  const isDay = day => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
+  if (Array.isArray(value)) return value.filter(isDay);
+  if (isDay(value)) return [value];
+  if (value && typeof value === 'object') return Object.keys(value).filter(day => isDay(day) && value[day] === true);
+  return [];
+}
 export const doneOn = (row, day) => repeats(row)
-  ? row.completedDates?.includes(day) || (row.date === day && row.done) : row.done;
+  ? completedDays(row).includes(day) || (row.date === day && row.done) : row.done;
 export function occurrence(row, from) {
-  if (!row.date) return '';
+  if (typeof row.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.date) || !Number.isFinite(+asDate(row.date))) return '';
   if (row.date >= from) return row.date;
   if (row.repeat === 'daily') return from;
   if (row.repeat === 'weekly') {

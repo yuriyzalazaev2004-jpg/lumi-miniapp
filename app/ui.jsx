@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Briefcase, Palette, Dumbbell, ShoppingCart, Heart, Car, BookOpen, Wallet, Users, Coffee, House, Plane, Gamepad2, Pill, CalendarDays, Star, Camera, Music, Phone, Code, ListTodo, Check, Circle, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { titleOf } from './model.js';
 
@@ -93,6 +93,33 @@ export function Dialog({ title, close, children }) {
   </dialog>;
 }
 
+// Keep financial category selection inside the WebView: native select popups
+// can blank the Telegram Mini App on some mobile clients.
+function CategoryPicker({ field, initial }) {
+  const id = useId();
+  const options = field.options.filter(([key, label]) => typeof key === 'string' && typeof label === 'string');
+  const [value, setValue] = useState(() => options.some(([key]) => key === initial) ? initial : '');
+  const [expanded, setExpanded] = useState(false);
+  const selected = options.find(([key]) => key === value);
+  return <div style={{display:'grid', gap:6}}>
+    <span id={id}>{field.label}</span>
+    <input type="hidden" name={field.name} value={value}/>
+    <button type="button" className="secondary" aria-labelledby={id+' '+id+'-value'} aria-expanded={expanded}
+      aria-controls={id+'-choices'} onClick={()=>setExpanded(open=>!open)}
+      style={{width:'100%',justifyContent:'space-between',textAlign:'left'}}>
+      <span id={id+'-value'}>{selected?.[1] || 'Выберите категорию'}</span><span aria-hidden="true">{expanded?'▴':'▾'}</span>
+    </button>
+    {expanded && <div id={id+'-choices'} role="group" aria-labelledby={id}
+      style={{display:'grid',gap:4,maxHeight:'min(30vh,240px)',overflowY:'auto',overscrollBehavior:'contain'}}>
+      {options.filter(([key])=>key!==''||!field.required).map(([key,label])=><button type="button" className="secondary"
+        key={key} aria-pressed={key===value} style={{width:'100%',justifyContent:'space-between',textAlign:'left'}}
+        onClick={()=>{setValue(key);setExpanded(false);}}>
+        <span>{label}</span>{key===value&&<Check size={16} aria-hidden="true"/>}
+      </button>)}
+    </div>}
+  </div>;
+}
+
 export function Editor({ config, close }) {
   const [error, setError] = useState('');
   const [timing,setTiming]=useState({time:config.initial.time||'',endTime:config.initial.endTime||''});
@@ -111,7 +138,7 @@ export function Editor({ config, close }) {
     catch (failure) { setError(failure.message || 'Не удалось сохранить запись'); }
   }
   return <Dialog title={config.title} close={close}><form className="form" onSubmit={submit}>
-    {config.fields.map(field => <label key={field.name}>{field.label}
+    {config.fields.map(field => field.name === 'category' && field.options ? <CategoryPicker key={field.name} field={field} initial={config.initial[field.name]}/> : <label key={field.name}>{field.label}
       {field.type === 'task-icon' ? <IconPicker name={field.name} initial={config.initial[field.name]}/> : field.options ? <select name={field.name} required={field.required} defaultValue={config.initial[field.name] ?? ''}>
         {field.options.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </select> : field.type === 'textarea' ? <textarea required={field.required} name={field.name} defaultValue={config.initial[field.name] ?? ''} maxLength={1000}/>
